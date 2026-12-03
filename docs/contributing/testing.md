@@ -16,7 +16,7 @@ Layers:
 ## Toolchain
 
 ```sh
-c3c --version                         # 0.8.5_1
+c3c --version                         # 0.8.6
 git submodule update --init --recursive
 python3 scripts/fetch_vma_libs.py     # VMA static libraries
 python3 scripts/fetch_spvreflect_lib.py  # Windows only: spvreflect import library

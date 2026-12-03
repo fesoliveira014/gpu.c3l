@@ -359,7 +359,7 @@ for measurement guidance.
 
 ## Platform
 
-Targets are `linux-x64` and `windows-x64` on C3 0.8.5_1. Nothing links the
+Targets are `linux-x64` and `windows-x64` on C3 0.8.6. Nothing links the
 Vulkan loader: `create_runtime` opens it at run time, so a program starts
 without one and gets `BACKEND_LOADER_MISSING`. Required at runtime: a
 Vulkan 1.3 loader and driver with synchronization2, dynamic rendering,
