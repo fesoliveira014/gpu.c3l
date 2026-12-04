@@ -107,7 +107,7 @@ class PackageReleaseTests(unittest.TestCase):
         self.assertEqual("gpu.c3l", bundle["name"])
         self.assertEqual("0.1.0", bundle["version"])
         self.assertEqual(
-            ["vk.c3l", "vma.c3l", "spvreflect.c3l"],
+            ["vk.c3l", "vma.c3l", "spvreflect.c3l", "c3sl"],
             [component["name"] for component in bundle["components"]],
         )
         for component in bundle["components"]:

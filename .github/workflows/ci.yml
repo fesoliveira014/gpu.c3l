@@ -117,6 +117,9 @@ jobs:
           python3 -B -m unittest scripts.test_contract_probe -v
           c3c test shader_abi --path test/cpu
 
+      - name: Build c3slc
+        run: c3c build c3slc --path lib/c3sl
+
       - name: Shader tool tests
         run: |
           c3c test unit --path tools/gpu_shaders
@@ -292,6 +295,9 @@ jobs:
           python scripts/package_release.py \
             --version "$RELEASE_VERSION" \
             --output-dir dist
+
+      - name: Build c3slc
+        run: c3c build c3slc --path lib/c3sl
 
       - name: Shader tool tests
         run: |
