@@ -2,6 +2,7 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import vk;
 import std::atomic;
@@ -150,8 +151,8 @@ fn void unified_storage_write_then_sampled_read() @test {
         debug_name:   "unified_sample_output",
     )!!;
     defer free_owned_span(&device, &output)!!;
-    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = heap_write::COMP };
+    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP };
     gpu::ComputePipelineDesc write_desc = { .shader = write_shader };
     gpu::PipelineHandle write_pipe = gpu::create_compute_pipeline(&device, &write_desc)!!;
     defer gpu::destroy_pipeline(&device, write_pipe)!!;
@@ -241,7 +242,7 @@ fn void unified_textures_initialize_at_submit() @test {
     gpu::TextureHandle texture = make_unified_heap_texture(&device, "unified_late_texture");
     defer if (texture.is_valid()) gpu::destroy_texture(&device, texture)!!;
     gpu::TextureView view = gpu::create_texture_view(&device, texture, null)!!;
-    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = heap_write::COMP };
     gpu::ComputePipelineDesc write_desc = { .shader = write_shader };
     gpu::PipelineHandle write_pipe = gpu::create_compute_pipeline(&device, &write_desc)!!;
     defer gpu::destroy_pipeline(&device, write_pipe)!!;

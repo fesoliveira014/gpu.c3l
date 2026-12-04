@@ -1,0 +1,9 @@
+module test_shader::bad_sampled_cube_binding;
+import c3sl;
+
+Image2d{float} wrong_cube_type @Binding(0, 6);
+
+<* A storage image at binding 6 of set 0, where the heap convention has sampled cube images. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    wrong_cube_type.store({ 0, 0 }, { 1.0f, 1.0f, 1.0f, 1.0f });
+}

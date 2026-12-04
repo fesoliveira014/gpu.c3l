@@ -1,4 +1,13 @@
 module gpu_bench;
+import gpu;
+
+const uint OVERLAP_WORKGROUP = 64;
+
+struct OverlapComputeRoot {
+    GpuAddress data_gpu;
+    uint       elem_count;
+    uint       iters;
+}
 
 struct OverlapFragRoot {
     uint iters;

@@ -1,0 +1,25 @@
+; A combined image sampler at binding 0 of set 0, where the heap convention
+; has an array of sampled images. c3sl has no combined image sampler type.
+OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint GLCompute %main "main" %wrong_type
+OpExecutionMode %main LocalSize 1 1 1
+OpDecorate %wrong_type DescriptorSet 0
+OpDecorate %wrong_type Binding 0
+%void = OpTypeVoid
+%function = OpTypeFunction %void
+%float = OpTypeFloat 32
+%v2float = OpTypeVector %float 2
+%v4float = OpTypeVector %float 4
+%float_0 = OpConstant %float 0
+%coord = OpConstantComposite %v2float %float_0 %float_0
+%image = OpTypeImage %float 2D 0 0 0 1 Unknown
+%sampled_image = OpTypeSampledImage %image
+%sampled_image_ptr = OpTypePointer UniformConstant %sampled_image
+%wrong_type = OpVariable %sampled_image_ptr UniformConstant
+%main = OpFunction %void None %function
+%label = OpLabel
+%loaded = OpLoad %sampled_image %wrong_type
+%texel = OpImageSampleExplicitLod %v4float %loaded %coord Lod %float_0
+OpReturn
+OpFunctionEnd

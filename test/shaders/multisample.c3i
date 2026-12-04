@@ -1,0 +1,12 @@
+module gpu_test;
+import gpu;
+
+struct MultisampleFetchRoot {
+    GpuAddress   out_gpu;
+    TextureIndex texture_index;
+    uint         width;
+    uint         height;
+    uint         samples;
+    uint         mode;
+    uint         _pad0;
+}

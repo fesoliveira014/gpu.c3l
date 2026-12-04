@@ -2,17 +2,19 @@
 """Regenerate shader ABI outputs and compile every repository shader.
 
 Builds tools/gpu_shaders, regenerates the library ABI (gpu/gpu.c3i marked
-block, gpu/internal/shader_abi.c3, include/shaders/generated/shader_abi.glsl)
-and the test ABI outputs, compiles test and example GLSL, and assembles the
-SPIR-V assembly fixtures. Pass --check to verify committed ABI outputs instead
-of rewriting them (exits nonzero on drift); shaders compile in both modes.
+block, gpu/internal/shader_abi.c3, include/shaders/generated/shader_abi.glsl),
+and assembles the SPIR-V assembly fixtures. Pass --check to verify committed
+ABI outputs instead of rewriting them (exits nonzero on drift); shaders compile
+in both modes.
 
-Set C3C, GLSLC, or SPIRV_AS to point at specific tool binaries.
+Set C3C or SPIRV_AS to point at specific tool binaries.
 
-The c3sl shaders of examples/getting_started, test/c3sl, and test/shaders
-are compiled with c3slc. C3SL_ROOT names the c3sl checkout (the default is
-the submodule lib/c3sl), and C3SLC names the compiler (the default is
-build/c3slc in that checkout). Build c3slc first.
+The shaders of examples/getting_started, test/c3sl,
+and test/shaders are c3sl files, compiled with c3slc. The shared types of the
+test shaders are in test/shaders/*.c3i, so the test ABI schemas are gone.
+C3SL_ROOT names the c3sl checkout (the default is the submodule
+lib/c3sl), and C3SLC names the compiler (the default is build/c3slc
+in that checkout). Build c3slc first.
 """
 
 import os
@@ -162,27 +164,6 @@ def gen_core(tool, check):
             raise subprocess.CalledProcessError(1, "gpu_shaders")
 
 
-def gen_tests(tool, check):
-    run_tool(
-        tool,
-        "--abi-dir", "test/abi",
-        "--module", "gpu_test",
-        "--c3-out", "test/src",
-        "--glsl-out", "test/shaders/generated",
-        "--shader-dir", "test/shaders",
-        "--spv-out", "test/src/shaders",
-        check=check,
-    )
-    run_tool(
-        tool,
-        "--abi-dir", "test/abi/bench",
-        "--module", "gpu_bench",
-        "--c3-out", "test/src",
-        "--glsl-out", "test/shaders/generated",
-        check=check,
-    )
-
-
 C3SL_ROOT = Path(os.environ.get("C3SL_ROOT", ROOT / "lib" / "c3sl"))
 C3SL_SHADER_DIRS = ["examples/getting_started/shaders", "test/c3sl/shaders", "test/shaders"]
 
@@ -227,7 +208,6 @@ def main():
     check = "--check" in sys.argv[1:]
     tool = build_tool()
     gen_core(tool, check)
-    gen_tests(tool, check)
     build_c3sl()
     assemble_fixtures()
 

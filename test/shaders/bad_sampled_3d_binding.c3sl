@@ -1,0 +1,9 @@
+module test_shader::bad_sampled_3d_binding;
+import c3sl;
+
+Image3d{float} wrong_sampled_type @Binding(0, 3);
+
+<* A storage image at binding 3 of set 0, where the heap convention has sampled 3D images. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    wrong_sampled_type.store({ 0, 0, 0 }, { 1.0f, 1.0f, 1.0f, 1.0f });
+}

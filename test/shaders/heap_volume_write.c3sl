@@ -1,0 +1,20 @@
+module test_shader::heap_volume_write;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes the texel position into a 3D storage texture and, in the first slice, into a 2D storage texture.
+   Then reads each written texel back into `root.output_gpu`: first the volume, then the image. *>
+fn void comp(ComputePush{VolumeHeapRoot} push @Push, uint[<3>] p @GlobalInvocationId) @Compute @LocalSize(4, 4, 1) {
+    VolumeHeapRoot root = push.root.load();
+    if (p.x >= root.width || p.y >= root.height || p.z >= root.depth) return;
+    GpuPtr{float[<4>]} output = { root.output_gpu };
+    uint area = root.width * root.height;
+    float[<4>] volume_value = { (float)p.x / 255.0f, (float)p.y / 255.0f, (float)p.z / 255.0f, 1.0f };
+    shader::store_storage_3d(root.texture_3d_index, (int[<3>])p, volume_value);
+    c3sl::memory_barrier(IMAGE);
+    output[p.z * area + p.y * root.width + p.x] = shader::load_storage_3d(root.texture_3d_index, (int[<3>])p);
+    if (p.z != 0) return;
+    float[<4>] image_value = { (float)p.x / 255.0f, (float)p.y / 255.0f, 17.0f / 255.0f, 1.0f };
+    shader::store_storage(root.texture_2d_index, (int[<2>])p.xy, image_value);
+    c3sl::memory_barrier(IMAGE);
+    output[area * root.depth + p.y * root.width + p.x] = shader::load_storage(root.texture_2d_index, (int[<2>])p.xy);
+}

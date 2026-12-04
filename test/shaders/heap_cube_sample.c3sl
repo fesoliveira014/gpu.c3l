@@ -1,0 +1,21 @@
+module test_shader::heap_cube_sample;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes to `root.output_gpu`: [0..6) the six face axes at level 0, [6] +X at level 1, [7] the +X/+Y edge with
+   linear filtering, [8] face 3 through a 2D view. *>
+fn void comp(ComputePush{CubeHeapRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    CubeHeapRoot root = push.root.load();
+    GpuPtr{float[<4>]} output = { root.output_gpu };
+    float[<3>][6] axes = {
+        { 1.0f, 0.0f, 0.0f }, { -1.0f, 0.0f, 0.0f },
+        { 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f },
+        { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, -1.0f },
+    };
+    foreach (uint face, axis : axes) {
+        output[face] = shader::sample_cube(root.cube_index, root.nearest_sampler, axis);
+    }
+    output[6] = shader::sample_cube_lod(root.cube_index, root.nearest_sampler, axes[0], 1.0f);
+    float[<3>] edge = { 1.0f, 1.0f, 0.0f };
+    output[7] = shader::sample_cube(root.cube_index, root.linear_sampler, edge.normalize());
+    output[8] = shader::sample_2d(root.face_index, root.nearest_sampler, { 0.5f, 0.5f });
+}

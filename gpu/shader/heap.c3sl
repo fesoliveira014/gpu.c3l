@@ -17,6 +17,10 @@ AccelerationStructure[] acceleration_structure_heap @Binding(0, 5);
 TextureCube{float}[]    texture_cube_heap           @Binding(0, 6);
 // An integer view of binding 0, for stencil aspects and integer color formats.
 Texture2d{uint}[]       utexture_heap               @Binding(0, 0);
+// Multisample views of binding 0. A multisample texture is read by sample only: it has no sampler, no
+// filtering, and no levels.
+Texture2dMs{float}[]    texture_ms_heap             @Binding(0, 0);
+Texture2dMs{uint}[]     utexture_ms_heap            @Binding(0, 0);
 
 <* The push header of a compute or ray tracing pipeline, 8 bytes. *>
 struct ComputePush <Root> {
@@ -29,26 +33,27 @@ struct GraphicsPush <VertexRoot, FragmentRoot> {
     GpuPtr{FragmentRoot} fragment_root;
 }
 
-<* The push header of a compute or ray tracing pipeline, then the payload of `gpu::@inline_root`. The struct
-   is packed, so the payload starts at `gpu::INLINE_ROOT_OFFSET_COMPUTE`, where the command copies it. *>
-struct ComputeInlinePush <ComputeInline> @packed {
-    gpu::GpuAddress root;
-    ComputeInline   inline_root;
-}
-
-<* The push header of a graphics pipeline, then the payload of `gpu::@inline_root`. The struct is packed, so
-   the payload starts at `gpu::INLINE_ROOT_OFFSET_GRAPHICS`, where the command copies it. *>
-struct GraphicsInlinePush <GraphicsInline> @packed {
-    gpu::GpuAddress vertex_root;
-    gpu::GpuAddress fragment_root;
-    GraphicsInline  inline_root;
-}
-
 fn uint slot(uint index) => index - 1;
+
+<* Read one texel of a float, normalized, or depth texture. A depth texture gives its depth in `.x`. *>
+fn float[<4>] fetch(TextureIndex texture, int[<2>] texel, int lod) {
+    return texture_heap[slot(texture.value)].fetch(texel, lod);
+}
 
 <* Read one texel of an integer texture, such as a stencil aspect. *>
 fn uint fetch_uint(TextureIndex texture, int[<2>] texel, int lod) {
     return utexture_heap[slot(texture.value)].fetch(texel, lod).x;
+}
+
+<* Read one sample of a float, normalized, or depth multisample texture. A depth texture gives its depth in
+   `.x`. *>
+fn float[<4>] fetch_ms(TextureIndex texture, int[<2>] texel, int sample_index) {
+    return texture_ms_heap[slot(texture.value)].fetch(texel, sample_index);
+}
+
+<* Read the first component of one sample of an unsigned integer multisample texture. *>
+fn uint fetch_ms_uint(TextureIndex texture, int[<2>] texel, int sample_index) {
+    return utexture_ms_heap[slot(texture.value)].fetch(texel, sample_index).x;
 }
 
 <* Sample at level 0. Any stage. *>

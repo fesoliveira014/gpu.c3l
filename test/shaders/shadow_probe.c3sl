@@ -1,0 +1,11 @@
+module test_shader::shadow_probe;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Compares a depth texture at (`root.u`, `root.v`) with two references, and writes the two results to
+   `root.out_gpu`. *>
+fn void comp(ComputePush{ShadowProbeRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    ShadowProbeRoot root = push.root.load();
+    GpuPtr{float} output = { root.out_gpu };
+    output[0] = shader::sample_shadow_2d(root.depth_texture, root.shadow_sampler, { root.u, root.v, root.ref_lo });
+    output[1] = shader::sample_shadow_2d(root.depth_texture, root.shadow_sampler, { root.u, root.v, root.ref_hi });
+}

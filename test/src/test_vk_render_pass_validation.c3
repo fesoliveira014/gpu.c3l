@@ -7,8 +7,7 @@ import gpu::internal::vk @public;
 import vk;
 import std::core::mem;
 
-const char[*] REVIEW_ALT_COMP_SPIRV =
-    $embed("shaders/heap_write.comp.spv");
+const char[*] REVIEW_ALT_COMP_SPIRV = heap_write::COMP_SPIRV;
 
 struct ReviewValidationCapture {
     uint errors;
@@ -130,7 +129,7 @@ fn gpu::PipelineHandle review_distinct_compute_pipeline(
 ) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = REVIEW_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ComputePipelineDesc desc = {
         .shader = shader_desc,

@@ -13,7 +13,7 @@ import std::os::env;
 // Compares serialized and independent compute/graphics submissions.
 // GPU timestamps are advisory; wall time is the fallback.
 
-const char[*] OVERLAP_COMP_SPIRV   = $embed("shaders/overlap.comp.spv");
+const char[*] OVERLAP_COMP_SPIRV = overlap::COMP_SPIRV;
 const char[*] OVERLAP_FRAG_SPIRV = overlap::FRAG_SPIRV;
 const char[*] OFFSCREEN_VERT_SPIRV = offscreen::VERT_SPIRV;
 
@@ -293,7 +293,7 @@ fn int main() {
     )!!;
     defer gpu::destroy_attachment_view(&device, rt_view)!!;
 
-    gpu::ShaderDesc comp_sd = { .spirv = OVERLAP_COMP_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = OVERLAP_COMP_SPIRV[..], .entry_point = overlap::COMP };
     gpu::ShaderDesc comp_shader = comp_sd;
     gpu::ComputePipelineDesc comp_pipe_desc = { .shader = comp_shader };
     gpu::PipelineHandle comp_pipeline = gpu::create_compute_pipeline(&device, &comp_pipe_desc)!!;

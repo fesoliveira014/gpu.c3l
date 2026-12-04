@@ -1,0 +1,27 @@
+module test_shader::generated_work;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes one generated draw record, one generated indexed draw record, one generated dispatch record, and the
+   record count `root.count_value`. *>
+fn void comp(ComputePush{GeneratedWorkBuildRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    GeneratedWorkBuildRoot root = push.root.load();
+    GpuPtr{GeneratedDrawRecord} draws = { root.draw_records_gpu };
+    draws[0] = {
+        .vertex_root_gpu   = root.vertex_root_gpu,
+        .fragment_root_gpu = root.fragment_root_gpu,
+        .arguments         = { root.vertex_count, 1, 0, 0 },
+    };
+    GpuPtr{GeneratedDrawIndexedRecord} indexed = { root.indexed_records_gpu };
+    indexed[0] = {
+        .vertex_root_gpu   = root.vertex_root_gpu,
+        .fragment_root_gpu = root.fragment_root_gpu,
+        .arguments         = { root.index_count, 1, 0, 0, 0 },
+    };
+    GpuPtr{GeneratedDispatchRecord} dispatches = { root.dispatch_records_gpu };
+    dispatches[0] = {
+        .root_gpu  = root.dispatch_root_gpu,
+        .arguments = { root.dispatch_x, 1, 1 },
+    };
+    GpuPtr{uint} count = { root.count_gpu };
+    count[0] = root.count_value;
+}

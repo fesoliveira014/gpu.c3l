@@ -7,8 +7,7 @@ import gpu @public;
 import vk;
 import std::io;
 
-const char[*] MULTISAMPLE_FETCH_SPIRV =
-    $embed("shaders/multisample_fetch.comp.spv");
+const char[*] MULTISAMPLE_FETCH_SPIRV = multisample_fetch::COMP_SPIRV;
 
 const char[*] SAMPLE_COVERAGE_FRAG_SPIRV = sample_coverage::FRAG_SPIRV;
 
@@ -515,7 +514,7 @@ fn void multisample_texture_reads_each_sample() @test {
     defer gpu::destroy_pipeline(&device, pipeline)!!;
     gpu::ShaderDesc fetch_shader = {
         .spirv       = MULTISAMPLE_FETCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = multisample_fetch::COMP,
     };
     gpu::ComputePipelineDesc fetch_desc = { .shader = fetch_shader };
     gpu::PipelineHandle fetch = gpu::create_compute_pipeline(&device, &fetch_desc)!!;
@@ -793,7 +792,7 @@ fn void check_depth_resolve(
     defer gpu::destroy_pipeline(device, pipeline)!!;
     gpu::ShaderDesc fetch_shader = {
         .spirv       = MULTISAMPLE_FETCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = multisample_fetch::COMP,
     };
     gpu::ComputePipelineDesc fetch_desc = { .shader = fetch_shader };
     gpu::PipelineHandle fetch = gpu::create_compute_pipeline(device, &fetch_desc)!!;
@@ -1003,7 +1002,7 @@ fn void check_sample_coverage(
     defer gpu::destroy_pipeline(device, pipeline)!!;
     gpu::ShaderDesc fetch_shader = {
         .spirv       = MULTISAMPLE_FETCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = multisample_fetch::COMP,
     };
     gpu::ComputePipelineDesc fetch_desc = { .shader = fetch_shader };
     gpu::PipelineHandle fetch = gpu::create_compute_pipeline(device, &fetch_desc)!!;

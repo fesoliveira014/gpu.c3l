@@ -1,0 +1,17 @@
+module test_shader::heap_volume_sample;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Samples the texel (1, 2, 3) of a 3D texture and the texel (1, 2) of a 2D texture. The results go after the
+   values of heap_volume_write in `root.output_gpu`. *>
+fn void comp(ComputePush{VolumeHeapRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    VolumeHeapRoot root = push.root.load();
+    uint[<3>] p = { 1, 2, 3 };
+    float[<3>] volume_size = { (float)root.width, (float)root.height, (float)root.depth };
+    float[<2>] image_size = { (float)root.width, (float)root.height };
+    float[<3>] uvw = ((float[<3>])p + 0.5f) / volume_size;
+    float[<2>] uv = ((float[<2>])p.xy + 0.5f) / image_size;
+    uint output_index = root.width * root.height * root.depth + root.width * root.height;
+    GpuPtr{float[<4>]} output = { root.output_gpu };
+    output[output_index] = shader::sample_3d(root.texture_3d_index, root.sampler_index, uvw);
+    output[output_index + 1] = shader::sample_2d(root.texture_2d_index, root.sampler_index, uv);
+}

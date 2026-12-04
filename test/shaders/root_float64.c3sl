@@ -1,0 +1,11 @@
+module test_shader::root_float64;
+import c3sl;
+
+struct Float64Push {
+    double root_gpu;
+}
+
+<* A push block whose root member is a 64-bit float. *>
+fn void comp(Float64Push push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu == 1.0) c3sl::memory_barrier(BUFFER);
+}

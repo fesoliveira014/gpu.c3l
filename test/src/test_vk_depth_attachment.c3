@@ -13,7 +13,7 @@ import vk;
 
 const char[*] DEPTH_VERT_SPIRV = depth::VERT_SPIRV;
 const char[*] DEPTH_FRAG_SPIRV = depth::FRAG_SPIRV;
-const char[*] DEPTH_SAMPLE_SPIRV = $embed("shaders/sample_depth.comp.spv");
+const char[*] DEPTH_SAMPLE_SPIRV = sample_depth::COMP_SPIRV;
 
 const uint DP_RT = 16;
 const usz DP_COLOR_BYTES = DP_RT * DP_RT * 4;
@@ -610,7 +610,7 @@ fn void sampled_depth_matches_readback() @test {
         .address_w  = gpu::AddressMode.CLAMP_TO_EDGE,
     };
     gpu::SamplerIndex smp_index = gpu::intern_sampler(&device, &sampler_desc)!!;
-    gpu::ShaderDesc comp_sd = { .spirv = DEPTH_SAMPLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = DEPTH_SAMPLE_SPIRV[..], .entry_point = sample_depth::COMP };
     gpu::ShaderDesc comp = comp_sd;
     gpu::ComputePipelineDesc comp_desc = { .shader = comp };
     gpu::PipelineHandle sample_pipeline = gpu::create_compute_pipeline(&device, &comp_desc)!!;
@@ -953,7 +953,7 @@ fn void depth_nonzero_mip_layer_isolated() @test {
         "drawing one mip leaves the neighboring mip unchanged");
 }
 
-const char[*] SHADOW_PROBE_SPIRV = $embed("shaders/shadow_probe.comp.spv");
+const char[*] SHADOW_PROBE_SPIRV = shadow_probe::COMP_SPIRV;
 
 fn void compare_sampler_exact_results() @test {
     gpu::Device device = make_depth_device();
@@ -980,7 +980,7 @@ fn void compare_sampler_exact_results() @test {
         .compare        = gpu::CompareOp.LESS,
     };
     gpu::SamplerIndex shadow_smp = gpu::intern_sampler(&device, &shadow_desc)!!;
-    gpu::ShaderDesc probe_sd = { .spirv = SHADOW_PROBE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc probe_sd = { .spirv = SHADOW_PROBE_SPIRV[..], .entry_point = shadow_probe::COMP };
     gpu::ShaderDesc probe = probe_sd;
     gpu::ComputePipelineDesc probe_desc = { .shader = probe };
     gpu::PipelineHandle probe_pipeline = gpu::create_compute_pipeline(&device, &probe_desc)!!;

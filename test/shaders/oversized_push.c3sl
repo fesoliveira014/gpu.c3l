@@ -1,0 +1,12 @@
+module test_shader::oversized_push;
+import c3sl;
+
+struct OversizedPush {
+    float[<4>] a;
+    float[<4>] b;
+}
+
+<* A push block of 32 bytes that does not start with the root header. *>
+fn void comp(OversizedPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.a.x > 2.0f && push.b.x > 2.0f) return;
+}

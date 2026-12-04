@@ -14,7 +14,7 @@ import std::io;
 
 const char[*] U16V_VERT_SPIRV = depth::VERT_SPIRV;
 const char[*] U16V_FRAG_SPIRV = depth::FRAG_SPIRV;
-const char[*] U16V_WRITE_INDICES_SPIRV = $embed("shaders/write_indices.comp.spv");
+const char[*] U16V_WRITE_INDICES_SPIRV = write_indices::COMP_SPIRV;
 
 const uint U16V_RT = 16;
 const usz U16V_BYTES = U16V_RT * U16V_RT * 4;
@@ -63,7 +63,7 @@ fn gpu::PipelineHandle u16v_pipeline(gpu::Device* device) {
 }
 
 fn gpu::PipelineHandle u16v_index_writer(gpu::Device* device) {
-    gpu::ShaderDesc shader = { .spirv = U16V_WRITE_INDICES_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc shader = { .spirv = U16V_WRITE_INDICES_SPIRV[..], .entry_point = write_indices::COMP };
     gpu::ComputePipelineDesc desc = { .shader = shader };
     return gpu::create_compute_pipeline(device, &desc)!!;
 }

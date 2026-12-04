@@ -1,0 +1,11 @@
+module test_shader::root_matrix;
+import c3sl;
+
+struct MatrixPush {
+    Mat2f root_gpu;
+}
+
+<* A push block whose root member is a matrix. *>
+fn void comp(MatrixPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu.m00 == 1.0f) c3sl::memory_barrier(BUFFER);
+}

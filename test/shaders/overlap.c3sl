@@ -1,6 +1,20 @@
 module test_shader::overlap;
 import c3sl, std::math, gpu::shader, gpu_bench;
 
+<* Runs `root.iters` fused multiply-adds for each of `root.elem_count` floats and writes them to
+   `root.data_gpu`. *>
+fn void comp(ComputePush{OverlapComputeRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_bench::OVERLAP_WORKGROUP, 1, 1) {
+    OverlapComputeRoot root = push.root.load();
+    if (id.x >= root.elem_count) return;
+    float acc = (float)id.x;
+    for (uint j = 0; j < root.iters; j++) {
+        acc = math::fma(acc, 1.0000001f, 0.0000001f);
+    }
+    GpuPtr{float} data = { root.data_gpu };
+    data[id.x] = acc;
+}
+
 fn float[<4>] frag(GraphicsPush{float[<4>], OverlapFragRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
     OverlapFragRoot root = push.fragment_root.load();
     float[<2>] scale = { 1.0000001f, 1.0000001f };

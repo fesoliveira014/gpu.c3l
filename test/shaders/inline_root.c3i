@@ -3,7 +3,7 @@ import gpu;
 
 const uint INLINE_ROOT_WORKGROUP = 64;
 
-<* A compute push block that holds the whole root, 24 bytes. *>
+<* The payload that gpu::@inline_root copies into the push block after the compute header, 24 bytes. *>
 struct InlineRoot {
     GpuAddress input_gpu;
     GpuAddress output_gpu;

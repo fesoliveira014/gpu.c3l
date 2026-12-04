@@ -1,0 +1,9 @@
+module test_shader::build_dispatch;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes an indirect dispatch of `root.group_count` work groups. *>
+fn void comp(ComputePush{DispatchBuildRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    DispatchBuildRoot root = push.root.load();
+    GpuPtr{DispatchIndirectCommand} arguments = { root.arguments_gpu };
+    arguments[0] = { root.group_count, 1, 1 };
+}

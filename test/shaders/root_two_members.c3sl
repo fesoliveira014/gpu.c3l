@@ -1,0 +1,12 @@
+module test_shader::root_two_members;
+import c3sl;
+
+struct TwoMemberPush {
+    uint low;
+    uint high;
+}
+
+<* A push block of 8 bytes, the size of the compute root, with two 32-bit members. *>
+fn void comp(TwoMemberPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.low == 0 && push.high == 0) return;
+}

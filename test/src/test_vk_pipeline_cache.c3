@@ -19,7 +19,7 @@ const char[*] CACHE_VERT_SPIRV = offscreen::VERT_SPIRV;
 const char[*] CACHE_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 const char[*] CACHE_TARGETS_FRAG_SPIRV = pipeline_targets::FRAG_SPIRV;
 const char[*] CACHE_COMP_SPIRV     = root_pointer::COMP_SPIRV;
-const char[*] CACHE_ALT_COMP_SPIRV = $embed("shaders/heap_write.comp.spv");
+const char[*] CACHE_ALT_COMP_SPIRV = heap_write::COMP_SPIRV;
 const char[*] CACHE_CLIP_VERT_SPIRV = clip_distance::VERT_SPIRV;
 const char[*] CACHE_SAMPLE_ID_FRAG_SPIRV = sample_id::FRAG_SPIRV;
 
@@ -553,7 +553,7 @@ fn void compute_pipelines_dedup_and_share_layouts() @test {
 
     gpu::ShaderDesc alt_sd = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc alt = alt_sd;
     gpu::ComputePipelineDesc distinct_desc = { .shader = alt };
@@ -1872,7 +1872,7 @@ fn void generated_dispatch_layout_survives_concurrent_pipeline_creation() @test 
 
     gpu::ShaderDesc alternate_desc = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc alternate_shader = alternate_desc;
     gpu::ComputePipelineDesc alternate_pipeline_desc = {
@@ -1924,7 +1924,7 @@ fn void repeated_compute_creation_deduplicates_identity() @test {
     gpu::ShaderDesc equivalent_shader = equivalent_desc;
     gpu::ShaderDesc distinct_desc = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc distinct_shader = distinct_desc;
     gpu::ComputePipelineDesc[3] descs = {

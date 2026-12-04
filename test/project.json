@@ -22,6 +22,7 @@
     "shaders/overlap.c3i", "shaders/root_matrix.c3i", "shaders/fragment_discard.c3i",
     "shaders/mesh_args.c3i", "shaders/ray_query.c3i", "shaders/ray_tracing.c3i",
     "shaders/root_pointer.c3i", "shaders/inline_root.c3i",
+    "shaders/bindless.c3i", "shaders/multisample.c3i", "shaders/indirect.c3i", "shaders/generated_work.c3i",
     "shaders/generated/**"
   ],
   "output": "build",
@@ -78,7 +79,7 @@
     // topology-printed not-applicable verdict.
     "async_overlap_bench": {
       "type": "executable",
-      "sources": [ "src/async_overlap_bench.c3", "src/overlap_abi.c3" ]
+      "sources": [ "src/async_overlap_bench.c3" ]
     },
     "vk_core": {
       "type": "test",
@@ -114,7 +115,6 @@
         "src/test_vk_texture_heap.c3",
         "src/test_vk_texture_upload.c3",
         "src/test_vk_texture_copy.c3",
-        "src/bindless_abi.c3",
         "src/test_vk_shader_reflection.c3",
         "src/test_vk_offscreen_triangle.c3",
         "src/test_vk_ray_tracing_pipeline.c3",
@@ -123,12 +123,9 @@
         "src/test_vk_pipeline_cache_io.c3",
         "src/test_vk_immediate_lifetime.c3",
         "src/test_vk_indexed_draw.c3",
-        "src/indirect_abi.c3",
         "src/test_vk_depth_attachment.c3",
         "src/test_vk_stencil_attachment.c3",
         "src/test_vk_multisample_render.c3",
-        "src/depth_abi.c3",
-        "src/multisample_abi.c3",
         "src/test_vk_threading.c3",
         "src/test_vk_queue_selection.c3",
         "src/test_vk_submit.c3",
@@ -180,7 +177,6 @@
         "src/test_vk_texture_heap.c3",
         "src/test_vk_texture_upload.c3",
         "src/test_vk_texture_copy.c3",
-        "src/bindless_abi.c3",
         "src/test_vk_shader_reflection.c3",
         "src/test_vk_offscreen_triangle.c3",
         "src/test_vk_ray_tracing_pipeline.c3",
@@ -189,11 +185,8 @@
         "src/test_vk_pipeline_cache_io.c3",
         "src/test_vk_immediate_lifetime.c3",
         "src/test_vk_indexed_draw.c3",
-        "src/indirect_abi.c3",
         "src/test_vk_depth_attachment.c3",
         "src/test_vk_multisample_render.c3",
-        "src/depth_abi.c3",
-        "src/multisample_abi.c3",
         "src/test_vk_threading.c3",
         "src/test_vk_queue_selection.c3",
         "src/test_vk_submit.c3",
@@ -235,9 +228,7 @@
       "type": "test",
       "sources": [
         "src/test_generated_scratch.c3",
-        "src/test_vk_indirect_draw.c3",
-        "src/indirect_abi.c3",
-        "src/generated_work_abi.c3"
+        "src/test_vk_indirect_draw.c3"
       ]
     }
   }
