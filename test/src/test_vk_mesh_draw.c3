@@ -5,10 +5,7 @@ import gpu @public;
 import gpu::internal::vk @public;
 import vk;
 import std::io;
-
-const char[*] MESHLET_MESH_SPIRV = $embed("shaders/meshlet.mesh.spv");
-const char[*] MESH_ARGS_SPIRV = $embed("shaders/mesh_args.comp.spv");
-const char[*] SIMPLE_TASK_SPIRV = $embed("shaders/simple.task.spv");
+import test_shader;
 
 struct MeshValidationCapture {
     uint      errors;
@@ -67,8 +64,8 @@ fn gpu::Device? make_mesh_device(
 }
 
 fn gpu::PipelineHandle make_mesh_pipeline(gpu::Device* device, DepthCtx* ctx, bool with_task = false) {
-    gpu::ShaderDesc mesh = { .spirv = MESHLET_MESH_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc task = { .spirv = SIMPLE_TASK_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc mesh = { .spirv = meshlet::MESH_SPIRV[..], .entry_point = meshlet::MESH };
+    gpu::ShaderDesc task = { .spirv = meshlet::TASK_SPIRV[..], .entry_point = meshlet::TASK };
     gpu::Format[1] color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::MeshPipelineDesc desc = {
         .task_shader     = with_task ? task : (gpu::ShaderDesc){},
@@ -109,7 +106,7 @@ fn void mesh_shaders_gate_on_the_feature() @test {
     assert(!caps.mesh_shaders.enabled && !caps.mesh_shaders.task_shaders,
         "mesh caps are zero without the request");
     DepthCtx ctx = make_depth_ctx();
-    gpu::ShaderDesc mesh = { .spirv = MESHLET_MESH_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc mesh = { .spirv = meshlet::MESH_SPIRV[..], .entry_point = meshlet::MESH };
     gpu::Format[1] color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::MeshPipelineDesc desc = {
         .mesh_shader     = mesh,
@@ -224,7 +221,7 @@ fn void mesh_indirect_draws_execute_gpu_written_arguments() @test {
     DepthCtx ctx = make_depth_ctx();
     gpu::PipelineHandle mesh_pipeline = make_mesh_pipeline(&device, &ctx);
     defer gpu::destroy_pipeline(&device, mesh_pipeline)!!;
-    gpu::ShaderDesc build_shader = { .spirv = MESH_ARGS_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc build_shader = { .spirv = mesh_args::COMP_SPIRV[..], .entry_point = mesh_args::COMP };
     gpu::ComputePipelineDesc build_desc = { .shader = build_shader };
     gpu::PipelineHandle build = gpu::create_compute_pipeline(&device, &build_desc)!!;
     defer gpu::destroy_pipeline(&device, build)!!;

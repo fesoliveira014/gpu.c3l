@@ -1,0 +1,12 @@
+module test_shader::mesh_args;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes two indirect mesh draws of one work group each, and the draw count `root.count_value`. *>
+fn void comp(ComputePush{MeshArgsRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    MeshArgsRoot root = push.root.load();
+    GpuPtr{DrawMeshTasksIndirectCommand} args = { root.args_gpu };
+    args[0] = { 1, 1, 1 };
+    args[1] = { 1, 1, 1 };
+    GpuPtr{uint} count = { root.count_gpu };
+    count[0] = root.count_value;
+}

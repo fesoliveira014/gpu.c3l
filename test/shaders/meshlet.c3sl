@@ -1,0 +1,29 @@
+module test_shader::meshlet;
+import c3sl, gpu::shader;
+
+struct MeshletVertex {
+    float[<4>] position @Position;
+}
+
+<* One triangle from the first three positions at `vertex_root`, or no triangle when it is null. *>
+fn void mesh(
+    GraphicsPush{float[<4>], float[<4>]} push @Push,
+    MeshletVertex[] vertices @MeshVertices,
+    uint[<3>][] triangles @MeshTriangles,
+) @Mesh @LocalSize(1, 1, 1) @MeshLimits(3, 1) {
+    if ((ulong)push.vertex_root.address == 0) {
+        c3sl::set_mesh_outputs(0, 0);
+        return;
+    }
+    c3sl::set_mesh_outputs(3, 1);
+    for (uint i = 0; i < 3; i++) {
+        float[<4>] v = push.vertex_root[i];
+        vertices[i].position = { v.x, v.y, v.z, 1.0f };
+    }
+    triangles[0] = { 0, 1, 2 };
+}
+
+<* Starts one mesh work group. *>
+fn void task() @Task @LocalSize(1, 1, 1) {
+    c3sl::emit_mesh_tasks(1, 1, 1);
+}

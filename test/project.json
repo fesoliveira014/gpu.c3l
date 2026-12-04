@@ -20,6 +20,7 @@
     // the bindings that c3slc writes (scripts/build_shaders.py).
     "shaders/offscreen.c3i", "shaders/depth.c3i", "shaders/row_sample.c3i",
     "shaders/overlap.c3i", "shaders/root_matrix.c3i", "shaders/fragment_discard.c3i",
+    "shaders/mesh_args.c3i",
     "shaders/generated/**"
   ],
   "output": "build",
@@ -140,7 +141,6 @@
         "src/test_vk_timestamp_commands.c3",
         "src/test_vk_timestamp_queries.c3",
         "src/test_vk_mesh_draw.c3",
-        "src/mesh_abi.c3",
         "src/test_vk_unified_layouts.c3",
         "src/test_vk_device_loss.c3"
       ]
@@ -207,7 +207,6 @@
         "src/test_vk_timestamp_commands.c3",
         "src/test_vk_timestamp_queries.c3",
         "src/test_vk_mesh_draw.c3",
-        "src/mesh_abi.c3",
         "src/inline_root_abi.c3",
         "src/test_vk_unified_layouts.c3",
         "src/test_vk_device_loss.c3"
