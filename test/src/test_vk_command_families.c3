@@ -6,8 +6,7 @@ import gpu @public;
 import gpu::internal::vk @public;
 import std::atomic::types;
 
-const char[*] COMMAND_FAMILY_COMP_SPIRV =
-    $embed("shaders/root_pointer.comp.spv");
+const char[*] COMMAND_FAMILY_COMP_SPIRV = root_pointer::COMP_SPIRV;
 const char[*] COMMAND_FAMILY_VERT_SPIRV = offscreen::VERT_SPIRV;
 const char[*] COMMAND_FAMILY_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 
@@ -16,7 +15,7 @@ fn gpu::PipelineHandle create_command_family_compute_pipeline(
 ) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = COMMAND_FAMILY_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ComputePipelineDesc pipeline_desc = {
         .shader = shader_desc,

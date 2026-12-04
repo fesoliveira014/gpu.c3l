@@ -1,8 +1,9 @@
-abi root_pointer;
+module gpu_test;
+import gpu;
 
 const uint ROOT_POINTER_WORKGROUP = 64;
 
-root ComputeRoot {
+struct ComputeRoot {
     GpuAddress input_gpu;
     GpuAddress output_gpu;
     uint       count;

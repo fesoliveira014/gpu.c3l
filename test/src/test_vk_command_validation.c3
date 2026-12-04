@@ -11,7 +11,7 @@ import std::io;
 
 const char[*] VAL_VERT_SPIRV = offscreen::VERT_SPIRV;
 const char[*] VAL_FRAG_SPIRV = offscreen::FRAG_SPIRV;
-const char[*] VAL_COMP_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] VAL_COMP_SPIRV = root_pointer::COMP_SPIRV;
 
 const uint VAL_RT = 16;
 const vk::QueueFamilyFlags TRANSFER_ONLY_QUEUE_FLAGS =
@@ -383,7 +383,7 @@ struct ValComputeCtx {
 
 fn ValComputeCtx make_val_compute_ctx(gpu::Device* device) {
     ValComputeCtx ctx;
-    gpu::ShaderDesc comp_sd = { .spirv = VAL_COMP_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = VAL_COMP_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc shader = comp_sd;
     gpu::ComputePipelineDesc comp_desc = { .shader = shader };
     ctx.pipeline = gpu::create_compute_pipeline(device, &comp_desc)!!;

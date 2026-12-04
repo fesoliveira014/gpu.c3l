@@ -1,8 +1,10 @@
-abi inline_root;
+module gpu_test;
+import gpu;
 
 const uint INLINE_ROOT_WORKGROUP = 64;
 
-push compute InlineRoot {
+<* A compute push block that holds the whole root, 24 bytes. *>
+struct InlineRoot {
     GpuAddress input_gpu;
     GpuAddress output_gpu;
     uint       count;

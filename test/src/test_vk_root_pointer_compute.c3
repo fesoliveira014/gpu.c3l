@@ -5,10 +5,10 @@ import gpu;
 import gpu::internal::vk @public;
 import std::math, test_shader;
 
-const char[*] ROOT_POINTER_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] ROOT_POINTER_SPIRV = root_pointer::COMP_SPIRV;
 const char[*] ROOT_REFERENCE_SPIRV = $embed("shaders/root_ref.comp.spv");
-const char[*] ROOT_SIGNED_SPIRV = $embed("shaders/root_signed.comp.spv");
-const char[*] ROOT_INLINE_SPIRV = $embed("shaders/root_inline.comp.spv");
+const char[*] ROOT_SIGNED_SPIRV = root_signed::COMP_SPIRV;
+const char[*] ROOT_INLINE_SPIRV = root_inline::COMP_SPIRV;
 const char[*] ROOT_MATRIX_ARRAY_SPIRV = root_matrix_array::COMP_SPIRV;
 const uint MATRIX_ROOT_COUNT = 16;
 
@@ -84,7 +84,7 @@ fn void root_pointer_compute_readback() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = ROOT_POINTER_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -307,7 +307,7 @@ fn void signed_root_runtime_evidence() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = ROOT_SIGNED_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_signed::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };
@@ -357,7 +357,7 @@ fn void inline_root_payload_reaches_shader() @test {
     float* input_data = (float*)test_span_mapping(&device, input.span).ptr;
     for (uint i = 0; i < COUNT; i++) input_data[i] = (float)i;
     gpu::flush_mapped_span(&device, input.span)!!;
-    gpu::ShaderDesc shader = { .spirv = ROOT_INLINE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc shader = { .spirv = ROOT_INLINE_SPIRV[..], .entry_point = root_inline::COMP };
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };
     gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &pipeline_desc)!!;
     defer gpu::destroy_pipeline(&device, pipeline)!!;

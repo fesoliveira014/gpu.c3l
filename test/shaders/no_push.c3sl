@@ -1,0 +1,7 @@
+module test_shader::no_push;
+import c3sl;
+
+<* An entry point without a push block. Its name is `main`, so the test of the default entry point name can
+   use it. *>
+fn void main() @Compute @LocalSize(1, 1, 1) {
+}

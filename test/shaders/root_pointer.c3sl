@@ -1,0 +1,13 @@
+module test_shader::root_pointer;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Doubles `root.count` floats from `root.input_gpu` into `root.output_gpu`. *>
+fn void comp(ComputePush{ComputeRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_test::ROOT_POINTER_WORKGROUP, 1, 1) {
+    if ((ulong)push.root.address == 0) return;
+    ComputeRoot root = push.root.load();
+    if (id.x >= root.count) return;
+    GpuPtr{float} input = { root.input_gpu };
+    GpuPtr{float} output = { root.output_gpu };
+    output[id.x] = input[id.x] * 2.0f;
+}

@@ -29,6 +29,21 @@ struct GraphicsPush <VertexRoot, FragmentRoot> {
     GpuPtr{FragmentRoot} fragment_root;
 }
 
+<* The push header of a compute or ray tracing pipeline, then the payload of `gpu::@inline_root`. The struct
+   is packed, so the payload starts at `gpu::INLINE_ROOT_OFFSET_COMPUTE`, where the command copies it. *>
+struct ComputeInlinePush <ComputeInline> @packed {
+    gpu::GpuAddress root;
+    ComputeInline   inline_root;
+}
+
+<* The push header of a graphics pipeline, then the payload of `gpu::@inline_root`. The struct is packed, so
+   the payload starts at `gpu::INLINE_ROOT_OFFSET_GRAPHICS`, where the command copies it. *>
+struct GraphicsInlinePush <GraphicsInline> @packed {
+    gpu::GpuAddress vertex_root;
+    gpu::GpuAddress fragment_root;
+    GraphicsInline  inline_root;
+}
+
 fn uint slot(uint index) => index - 1;
 
 <* Read one texel of an integer texture, such as a stencil aspect. *>

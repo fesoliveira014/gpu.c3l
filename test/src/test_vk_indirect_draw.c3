@@ -13,7 +13,7 @@ import std::io;
 const char[*] IND_VERT_SPIRV = offscreen::VERT_SPIRV;
 const char[*] IND_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 const char[*] IND_BUILD_SPIRV = $embed("shaders/build_indirect.comp.spv");
-const char[*] IND_DOUBLE_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] IND_DOUBLE_SPIRV = root_pointer::COMP_SPIRV;
 const char[*] IND_GENERATED_WORK_SPIRV = $embed("shaders/generated_work.comp.spv");
 
 const uint IND_RT = 16;
@@ -195,7 +195,7 @@ fn bool distinct_graphics_compute_families(gpu::Device* device, ZString test_nam
 fn gpu::PipelineHandle make_cross_family_compute_pipeline(gpu::Device* device) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = IND_DOUBLE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -1332,7 +1332,7 @@ fn void indirect_dispatch_executes_gpu_counts() @test {
     gpu::PipelineHandle build_pipeline = gpu::create_compute_pipeline(&device, &build_desc)!!;
     defer gpu::destroy_pipeline(&device, build_pipeline)!!;
 
-    gpu::ShaderDesc double_sd = { .spirv = IND_DOUBLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc double_sd = { .spirv = IND_DOUBLE_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc double_shader = double_sd;
     gpu::ComputePipelineDesc double_desc = { .shader = double_shader };
     gpu::PipelineHandle double_pipeline = gpu::create_compute_pipeline(&device, &double_desc)!!;

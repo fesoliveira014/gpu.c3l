@@ -11,7 +11,7 @@ import vk;
 // heap convention. Fixtures come from test/shaders/ via scripts/build_shaders.py.
 
 const char[*] REFLECT_HEAP_SPIRV        = $embed("shaders/heap_write.comp.spv");
-const char[*] REFLECT_BUFFERS_SPIRV     = $embed("shaders/root_pointer.comp.spv");
+const char[*] REFLECT_BUFFERS_SPIRV     = root_pointer::COMP_SPIRV;
 const char[*] REFLECT_BAD_SET_SPIRV     = $embed("shaders/bad_set.comp.spv");
 const char[*] REFLECT_BAD_BINDING_SPIRV = $embed("shaders/bad_binding.comp.spv");
 const char[*] REFLECT_HEAP_DIMENSIONS_SPIRV =
@@ -25,14 +25,14 @@ const char[*] REFLECT_BAD_SAMPLED_CUBE_SPIRV =
 const char[*] REFLECT_BAD_UNKNOWN_HEAP_SPIRV =
     $embed("shaders/bad_unknown_heap_binding.comp.spv");
 const char[*] REFLECT_OVERSIZED_PUSH_SPIRV = $embed("shaders/oversized_push.comp.spv");
-const char[*] REFLECT_INLINE_ROOT_SPIRV = $embed("shaders/root_inline.comp.spv");
+const char[*] REFLECT_INLINE_ROOT_SPIRV = root_inline::COMP_SPIRV;
 const char[*] REFLECT_TINT_FRAG_SPIRV = tint::FRAG_SPIRV;
 const char[*] REFLECT_PUSH_OVER_CAPACITY_SPIRV = $embed("shaders/push_over_capacity.comp.spv");
 const char[*] REFLECT_PUSH_HEADER_OVERLAP_SPIRV = push_header_overlap::VERT_SPIRV;
 const char[*] REFLECT_VERTEX_SPIRV = offscreen::VERT_SPIRV;
 const char[*] REFLECT_FRAGMENT_SPIRV = offscreen::FRAG_SPIRV;
-const char[*] REFLECT_NO_PUSH_SPIRV     = $embed("shaders/no_push.comp.spv");
-const char[*] REFLECT_SIGNED_SPIRV      = $embed("shaders/root_signed.comp.spv");
+const char[*] REFLECT_NO_PUSH_SPIRV     = no_push::MAIN_SPIRV;
+const char[*] REFLECT_SIGNED_SPIRV      = root_signed::COMP_SPIRV;
 const char[*] REFLECT_U32_SPIRV         = $embed("shaders/root_u32.comp.spv");
 const char[*] REFLECT_FLOAT64_SPIRV     = $embed("shaders/root_float64.comp.spv");
 const char[*] REFLECT_VECTOR_SPIRV      = $embed("shaders/root_vector.comp.spv");
@@ -157,10 +157,11 @@ fn void assert_root_mismatch_reported(
     char[] spirv,
     gpu::internal::ShaderRole role,
     ZString invariant,
+    ZString entry_point = "main",
 ) {
     gpu::ShaderDesc desc = {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
         .debug_name  = "root_mismatch",
     };
     vk::VkDeviceState* state =
@@ -434,7 +435,7 @@ fn void null_entry_point_defaults_to_main() @test {
     gpu::Device device = make_reflection_test_device();
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_BUFFERS_SPIRV[..],
+        .spirv = REFLECT_NO_PUSH_SPIRV[..],
     };
     gpu::PipelineHandle pipeline =
         create_reflection_compute_pipeline(&device, &desc)!!;
@@ -446,7 +447,7 @@ fn void buffers_only_shader_accepted() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_BUFFERS_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_BUFFERS_SPIRV[..], .entry_point = root_pointer::COMP,
     };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
@@ -458,7 +459,7 @@ fn void shader_without_push_block_accepted() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_NO_PUSH_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_NO_PUSH_SPIRV[..], .entry_point = no_push::MAIN,
     };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
@@ -472,7 +473,7 @@ fn void malformed_root_member_shapes_rejected() @test {
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_SIGNED_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_signed::COMP,
         message:     "a signed 64-bit root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
@@ -586,7 +587,7 @@ fn void exact_compute_vertex_and_fragment_roots_accepted() @test {
     check_fixture_root_abi(
         spirv:       REFLECT_BUFFERS_SPIRV[..],
         role:        gpu::internal::ShaderRole.COMPUTE,
-        entry_point: "main",
+        entry_point: root_pointer::COMP,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_VERTEX_SPIRV[..],
@@ -1003,11 +1004,12 @@ fn void root_mismatch_diagnostics_identify_properties() @test {
         invariant: "selected-entry push header members must match the root ABI and inline members must start at or after the root header",
     );
     assert_root_mismatch_reported(
-        device:    &device,
-        capture:   &capture,
-        spirv:     REFLECT_SIGNED_SPIRV[..],
-        role:      gpu::internal::ShaderRole.COMPUTE,
-        invariant: "selected-entry push member signedness must match the root ABI",
+        device:      &device,
+        capture:     &capture,
+        spirv:       REFLECT_SIGNED_SPIRV[..],
+        role:        gpu::internal::ShaderRole.COMPUTE,
+        invariant:   "selected-entry push member signedness must match the root ABI",
+        entry_point: root_signed::COMP,
     );
     assert_root_mismatch_reported(
         device:    &device,
@@ -1074,7 +1076,7 @@ fn void header_prefixed_push_blocks_accepted() @test {
     check_fixture_root_abi(
         REFLECT_INLINE_ROOT_SPIRV[..],
         gpu::internal::ShaderRole.COMPUTE,
-        "main",
+        root_inline::COMP,
     )!!;
     check_fixture_root_abi(
         REFLECT_TINT_FRAG_SPIRV[..],
@@ -1083,7 +1085,7 @@ fn void header_prefixed_push_blocks_accepted() @test {
     )!!;
     gpu::Device device = make_reflection_test_device();
     defer destroy_test_device(&device)!!;
-    gpu::ShaderDesc desc = { .spirv = REFLECT_INLINE_ROOT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc desc = { .spirv = REFLECT_INLINE_ROOT_SPIRV[..], .entry_point = root_inline::COMP };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
 }
@@ -1119,6 +1121,6 @@ fn void push_member_inside_header_rejected() @test {
     check_fixture_root_abi(
         REFLECT_INLINE_ROOT_SPIRV[..],
         gpu::internal::ShaderRole.COMPUTE,
-        "main",
+        root_inline::COMP,
     )!!;
 }

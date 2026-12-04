@@ -1,14 +1,13 @@
 module gpu_bench;
 
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import std::io;
 import std::time;
 
-const char[*] COMMAND_PATH_COMP_SPIRV =
-    $embed("shaders/root_pointer.comp.spv");
-const char[*] COMMAND_PATH_INLINE_SPIRV =
-    $embed("shaders/root_inline.comp.spv");
+const char[*] COMMAND_PATH_COMP_SPIRV = root_pointer::COMP_SPIRV;
+const char[*] COMMAND_PATH_INLINE_SPIRV = root_inline::COMP_SPIRV;
 
 const uint COMMAND_PATH_ITERATIONS = 20_000;
 const uint COMMAND_PATH_REPETITIONS = 5;
@@ -93,10 +92,12 @@ fn void? free_bench_span(gpu::Device* device, BenchSpan* owned) {
     owned.span = {};
 }
 
-fn gpu::PipelineHandle create_compute_pipeline(gpu::Device* device, char[] spirv = COMMAND_PATH_COMP_SPIRV[..]) {
+fn gpu::PipelineHandle create_compute_pipeline(
+    gpu::Device* device, char[] spirv = COMMAND_PATH_COMP_SPIRV[..], ZString entry_point = root_pointer::COMP
+) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
     };
     gpu::ComputePipelineDesc pipeline_desc = {
         .shader = shader_desc,
@@ -766,7 +767,7 @@ fn int main() {
     };
 
     gpu::PipelineHandle inline_pipeline =
-        create_compute_pipeline(&device, COMMAND_PATH_INLINE_SPIRV[..]);
+        create_compute_pipeline(&device, COMMAND_PATH_INLINE_SPIRV[..], root_inline::COMP);
     defer gpu::destroy_pipeline(&device, inline_pipeline)!!;
     BenchSpan ring = allocate_bench_span(
         device:       &device,

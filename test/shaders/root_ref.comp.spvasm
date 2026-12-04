@@ -1,0 +1,59 @@
+; A push block whose member is a buffer reference, not a 64-bit integer. The
+; root check rejects it; the evidence test runs it and reads the result. c3sl
+; has no form for this block, because a GpuPtr is a 64-bit integer.
+OpCapability Shader
+OpCapability Int64
+OpCapability PhysicalStorageBufferAddresses
+OpMemoryModel PhysicalStorageBuffer64 GLSL450
+OpEntryPoint GLCompute %main "main" %pc
+OpExecutionMode %main LocalSize 1 1 1
+OpDecorate %Push Block
+OpMemberDecorate %Push 0 Offset 0
+OpDecorate %Root Block
+OpMemberDecorate %Root 0 Offset 0
+OpMemberDecorate %Root 1 Offset 8
+OpDecorate %Value Block
+OpMemberDecorate %Value 0 Offset 0
+%void = OpTypeVoid
+%function = OpTypeFunction %void
+%bool = OpTypeBool
+%u32 = OpTypeInt 32 0
+%u64 = OpTypeInt 64 0
+%u32_0 = OpConstant %u32 0
+%u32_1 = OpConstant %u32 1
+%u64_0 = OpConstant %u64 0
+%pattern = OpConstant %u32 0xa5a55a5a
+%Root = OpTypeStruct %u64 %u64
+%root_ptr = OpTypePointer PhysicalStorageBuffer %Root
+%Push = OpTypeStruct %root_ptr
+%push_ptr = OpTypePointer PushConstant %Push
+%push_root_ptr = OpTypePointer PushConstant %root_ptr
+%u64_ptr = OpTypePointer PhysicalStorageBuffer %u64
+%Value = OpTypeStruct %u32
+%value_ptr = OpTypePointer PhysicalStorageBuffer %Value
+%u32_ptr = OpTypePointer PhysicalStorageBuffer %u32
+%pc = OpVariable %push_ptr PushConstant
+%main = OpFunction %void None %function
+%entry = OpLabel
+%member = OpAccessChain %push_root_ptr %pc %u32_0
+%root = OpLoad %root_ptr %member
+%root_bits = OpConvertPtrToU %u64 %root
+%is_null = OpIEqual %bool %root_bits %u64_0
+OpSelectionMerge %done None
+OpBranchConditional %is_null %done %body
+%body = OpLabel
+%input_field = OpAccessChain %u64_ptr %root %u32_0
+%input_bits = OpLoad %u64 %input_field Aligned 8
+%output_field = OpAccessChain %u64_ptr %root %u32_1
+%output_bits = OpLoad %u64 %output_field Aligned 8
+%input = OpConvertUToPtr %value_ptr %input_bits
+%output = OpConvertUToPtr %value_ptr %output_bits
+%input_value_field = OpAccessChain %u32_ptr %input %u32_0
+%input_value = OpLoad %u32 %input_value_field Aligned 4
+%result = OpBitwiseXor %u32 %input_value %pattern
+%output_value_field = OpAccessChain %u32_ptr %output %u32_0
+OpStore %output_value_field %result Aligned 4
+OpBranch %done
+%done = OpLabel
+OpReturn
+OpFunctionEnd

@@ -1,0 +1,12 @@
+module test_shader::root_inline;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* The work of root_pointer, with the root in the push block. *>
+fn void comp(ComputeInlinePush{InlineRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_test::INLINE_ROOT_WORKGROUP, 1, 1) {
+    InlineRoot root = push.inline_root;
+    if (id.x >= root.count) return;
+    GpuPtr{float} input = { root.input_gpu };
+    GpuPtr{float} output = { root.output_gpu };
+    output[id.x] = input[id.x] * 2.0f;
+}

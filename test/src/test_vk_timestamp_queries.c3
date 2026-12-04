@@ -2,9 +2,9 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 
-const char[*] TIMESTAMP_COMPUTE_SPIRV =
-    $embed("shaders/root_pointer.comp.spv");
+const char[*] TIMESTAMP_COMPUTE_SPIRV = root_pointer::COMP_SPIRV;
 const uint TIMESTAMP_DISPATCH_GROUPS = 8192;
 const uint TIMESTAMP_QUERY_COUNT = 2;
 const usz TIMESTAMP_RESULT_SIZE =
@@ -201,7 +201,7 @@ fn void run_timestamp_query_measurement(
 
     gpu::ShaderDesc shader = {
         .spirv       = TIMESTAMP_COMPUTE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };
     gpu::PipelineHandle pipeline =

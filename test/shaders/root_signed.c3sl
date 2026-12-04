@@ -1,0 +1,13 @@
+module test_shader::root_signed;
+import c3sl;
+
+struct SignedPush {
+    long root_gpu;
+}
+
+<* A push block with a signed 64-bit member, which the root check rejects. *>
+fn void comp(SignedPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu == 0) return;
+    GpuPtr{uint} output = { (GpuAddress)push.root_gpu };
+    output[0] = 0xc3a5f17e;
+}
