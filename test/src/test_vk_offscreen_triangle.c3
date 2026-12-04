@@ -700,6 +700,134 @@ fn void dynamic_viewport_scissor_pixels() @test {
         "repeating the complete graphics state preserves full raster coverage");
 }
 
+<* c3sl::discard() is OpTerminateInvocation, a core instruction of SPIR-V 1.6. gpu.c3l does not enable the
+   shaderTerminateInvocation feature. The validation layers must accept the shader, and the discarded left half
+   must keep the clear color. *>
+fn void fragment_discard_keeps_clear_color() @test {
+    VulkanValidationCapture capture;
+    gpu::Device device = make_offscreen_test_device(&capture);
+    defer destroy_test_device(&device)!!;
+
+    gpu::Format[1] color_formats = { gpu::Format.RGBA8_UNORM };
+    gpu::GraphicsPipelineDesc pipeline_desc = {
+        .vertex_shader   = { .spirv = DYNAMIC_RECT_VERT_SPIRV[..], .entry_point = depth::VERT },
+        .fragment_shader = { .spirv = fragment_discard::FRAG_SPIRV[..], .entry_point = fragment_discard::FRAG },
+        .color_formats   = color_formats[..],
+    };
+    gpu::PipelineHandle pipeline = gpu::create_graphics_pipeline(&device, &pipeline_desc)!!;
+    defer gpu::destroy_pipeline(&device, pipeline)!!;
+
+    gpu::TextureHandle target = make_render_target(&device);
+    defer gpu::destroy_texture(&device, target)!!;
+    gpu::AttachmentViewHandle target_view = create_test_attachment_view(&device, target)!!;
+    defer destroy_test_attachment_view(&device, &target_view)!!;
+
+    OwnedSpan readback = allocate_owned_span(
+        device:       &device,
+        size:         RT_BYTES,
+        memory_class: gpu::MemoryClass.CPU_READ,
+        access:       { .graphics, .transfer },
+        debug_name:   "discard_readback",
+    )!!;
+    defer free_owned_span(&device, &readback)!!;
+    OwnedSpan vertices = allocate_owned_span(
+        device:       &device,
+        size:         3 * Vec4f::size,
+        memory_class: gpu::MemoryClass.CPU_WRITE,
+        access:       { .graphics },
+        debug_name:   "discard_vertices",
+    )!!;
+    defer free_owned_span(&device, &vertices)!!;
+    Vec4f* corners = (Vec4f*)test_span_mapping(&device, vertices.span).ptr;
+    corners[0] = { -1.0f, -1.0f, 0.0f, 0.0f };
+    corners[1] = { 3.0f, -1.0f, 0.0f, 0.0f };
+    corners[2] = { -1.0f, 3.0f, 0.0f, 0.0f };
+    OwnedSpan root_owned = allocate_owned_span(
+        device:       &device,
+        size:         DiscardRoot::size,
+        memory_class: gpu::MemoryClass.CPU_WRITE,
+        access:       { .graphics },
+        debug_name:   "discard_root",
+    )!!;
+    defer free_owned_span(&device, &root_owned)!!;
+    DiscardRoot* root = (DiscardRoot*)test_span_mapping(&device, root_owned.span).ptr;
+    *root = { .color = { 0.0f, 1.0f, 0.0f, 1.0f }, .min_x = (float)RT_SIZE / 2.0f };
+    gpu::flush_mapped_span(&device, vertices.span)!!;
+    gpu::flush_mapped_span(&device, root_owned.span)!!;
+
+    gpu::Queue queue = gpu::get_queue(&device, gpu::QueueKind.GRAPHICS);
+    gpu::CommandAllocator allocator = gpu::create_command_allocator(&device, queue)!!;
+    defer gpu::destroy_command_allocator(&allocator)!!;
+    gpu::CommandList cmd = gpu::begin_commands(&allocator)!!;
+    defer discard_test_commands(&cmd)!!;
+    gpu::TextureBarrier to_attach = {
+        .texture = target,
+        .before  = { .layout = gpu::TextureLayout.UNDEFINED },
+        .after   = {
+            .layout = gpu::TextureLayout.COLOR_ATTACHMENT,
+            .stages = { .color_output },
+            .access = { .read, .write },
+        },
+    };
+    gpu::cmd_texture_barrier(&cmd, &to_attach)!!;
+    gpu::ColorTargetDesc[1] colors = {{
+        .view     = target_view,
+        .load_op  = gpu::LoadOp.CLEAR,
+        .store_op = gpu::StoreOp.STORE,
+        .clear    = { .rgba = { 1.0f, 0.0f, 0.0f, 1.0f } },
+    }};
+    gpu::RenderPassDesc pass = { .colors = colors[..], .width = RT_SIZE, .height = RT_SIZE };
+    gpu::GraphicsState graphics_state = gpu::render_geometry_state(RT_SIZE, RT_SIZE);
+    gpu::ColorTargetState[1] color_targets = {{ .write_mask = gpu::COLOR_WRITE_ALL }};
+    graphics_state.color = { .targets = color_targets[..] };
+    gpu::cmd_begin_render_pass(&cmd, &pass)!!;
+    gpu::cmd_bind_pipeline(&cmd, pipeline)!!;
+    gpu::cmd_set_graphics_state(&cmd, &graphics_state)!!;
+    gpu::cmd_draw(
+        commands:       &cmd,
+        vertex_root:    test_span_address(&device, vertices.span),
+        fragment_root:  test_span_address(&device, root_owned.span),
+        vertex_count:   3,
+        instance_count: 1,
+    )!!;
+    gpu::cmd_end_render_pass(&cmd)!!;
+    gpu::TextureBarrier to_source = {
+        .texture = target,
+        .before  = {
+            .layout = gpu::TextureLayout.COLOR_ATTACHMENT,
+            .stages = { .color_output },
+            .access = { .read, .write },
+        },
+        .after   = {
+            .layout = gpu::TextureLayout.TRANSFER_SOURCE,
+            .stages = { .transfer },
+            .access = { .read },
+        },
+    };
+    gpu::cmd_texture_barrier(&cmd, &to_source)!!;
+    gpu::TextureBufferCopyDesc copy = { .texture = target, .dst = readback.span };
+    gpu::cmd_copy_texture_to_buffer(&cmd, &copy)!!;
+    gpu::Barrier host_read = { .before = { .transfer = true }, .after = { .host = true } };
+    gpu::cmd_barrier(&cmd, &host_read)!!;
+    gpu::ExecutableCommandList executable = gpu::end_commands(&cmd)!!;
+    defer discard_test_executable(&executable)!!;
+    gpu::ExecutableCommandList[1] lists = { executable };
+    gpu::SubmitDesc submit = { .command_lists = lists[..] };
+    gpu::wait_completion(submit_test_queue(&device, gpu::QueueKind.GRAPHICS, &submit)!!)!!;
+    gpu::invalidate_mapped_span(&device, readback.span)!!;
+
+    char* pixels = (char*)test_span_mapping(&device, readback.span).ptr;
+    for (uint y = 0; y < RT_SIZE; y++) {
+        for (uint x = 0; x < RT_SIZE; x++) {
+            char* pixel = pixels + (y * RT_SIZE + x) * 4;
+            bool kept = x >= RT_SIZE / 2;
+            assert(pixel[0] == (kept ? 0 : 255) && pixel[1] == (kept ? 255 : 0) && pixel[2] == 0,
+                "pixel (%d, %d) is %s", x, y, kept ? "the shader color" : "the clear color after discard");
+        }
+    }
+    assert(capture.errors == 0, "the validation layers accept a shader with OpTerminateInvocation");
+}
+
 fn void complete_color_state_output_matches_expected() @test {
     gpu::RuntimeDesc runtime_desc = {
         .enable_vulkan_validation = true,

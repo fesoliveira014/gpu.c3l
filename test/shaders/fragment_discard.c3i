@@ -1,0 +1,7 @@
+module gpu_test;
+import gpu;
+
+struct DiscardRoot {
+    Vec4f color;
+    float min_x;
+}
