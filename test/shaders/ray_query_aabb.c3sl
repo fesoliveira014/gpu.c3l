@@ -1,0 +1,48 @@
+module test_shader::ray_query_aabb;
+import c3sl, gpu, gpu::shader, gpu_test, std::math;
+
+<* A sphere of radius 0.25 at the center of the unit box. True with the distance `t` when the ray hits it. *>
+fn bool intersect_procedural_sphere(float[<3>] origin, float[<3>] direction, float* t) {
+    float[<3>] offset = origin - 0.5f;
+    float projected = offset.dot(direction);
+    float discriminant = projected * projected - (offset.dot(offset) - 0.25f * 0.25f);
+    if (discriminant < 0.0f) return false;
+    *t = -projected - math::sqrt(discriminant);
+    return *t >= 0.0f;
+}
+
+<* Probe 0 hits the sphere in the box, probe 1 hits the box but not the sphere, and probe 2 misses the box. *>
+fn void comp(ComputePush{RayQueryRoot} push @Push, uint[<3>] id @GlobalInvocationId) @Compute @LocalSize(1, 1, 1) {
+    if ((ulong)push.root.address == 0) return;
+    RayQueryRoot root = push.root.load();
+    uint probe = id.x;
+    float[<3>] origin = { 2.25f, 0.25f, -1.0f };
+    if (probe == 0) origin = { 0.5f, 0.5f, -1.0f };
+    if (probe == 1) origin = { 0.1f, 0.1f, -1.0f };
+    float[<3>] direction = { 0.0f, 0.0f, 1.0f };
+    RayQuery query;
+    gpu::shader::init_ray_query(
+        query:                  &query,
+        acceleration_structure: root.acceleration_structure_index,
+        flags:                  RayFlags.NONE,
+        cull_mask:              0xff,
+        origin:                 origin,
+        t_min:                  0.0f,
+        direction:              direction,
+        t_max:                  10.0f,
+    );
+    while (query.proceed()) {
+        if (query.candidate_type() != RayQueryCandidate.AABB) continue;
+        float t;
+        if (intersect_procedural_sphere(origin, direction, &t)) query.generate_intersection(t);
+    }
+    RayQueryCommitted committed = query.committed_type();
+    bool hit = committed == RayQueryCommitted.GENERATED || committed == RayQueryCommitted.TRIANGLE;
+    GpuPtr{RayQueryResult} results = { root.output_gpu };
+    results[probe] = {
+        .hit                   = hit ? 1 : 0,
+        .instance_custom_index = hit ? query.committed_instance_custom_index() : 0,
+        .primitive_index       = hit ? query.committed_primitive_index() : 0,
+        .distance              = hit ? query.committed_t() : 0.0f,
+    };
+}

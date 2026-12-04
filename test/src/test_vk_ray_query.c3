@@ -3,25 +3,9 @@ module gpu_test;
 import gpu;
 import gpu::internal @public;
 import gpu::internal::vk @public;
+import test_shader;
 
-const char[*] RAY_QUERY_TRIANGLE_SPIRV =
-    $embed("shaders/ray_query_triangle.comp.spv");
-const char[*] RAY_QUERY_AABB_SPIRV =
-    $embed("shaders/ray_query_aabb.comp.spv");
-
-struct RayQueryRoot {
-    gpu::AccelerationStructureIndex acceleration_structure_index;
-    uint                            _pad0;
-    gpu::GpuAddress                 output_gpu;
-}
 $assert RayQueryRoot::size == 16;
-
-struct RayQueryResult {
-    uint  hit;
-    uint  instance_custom_index;
-    uint  primitive_index;
-    float distance;
-}
 $assert RayQueryResult::size == 16;
 
 fn gpu::Device? create_ray_query_test_device(
@@ -506,8 +490,8 @@ fn void lavapipe_triangle_blas_tlas_query_round_trip() @test {
     gpu::flush_mapped_span(&device, root_owned.span)!!;
 
     gpu::ShaderDesc shader = {
-        .spirv = RAY_QUERY_TRIANGLE_SPIRV[..],
-        .entry_point = "main",
+        .spirv = ray_query_triangle::COMP_SPIRV[..],
+        .entry_point = ray_query_triangle::COMP,
         .debug_name = "ray_query_triangle",
     };
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };
@@ -877,8 +861,8 @@ fn void lavapipe_aabb_candidates_require_explicit_confirmation() @test {
     root.output_gpu = test_span_address(&device, output.span);
     gpu::flush_mapped_span(&device, root_owned.span)!!;
     gpu::ShaderDesc shader = {
-        .spirv = RAY_QUERY_AABB_SPIRV[..],
-        .entry_point = "main",
+        .spirv = ray_query_aabb::COMP_SPIRV[..],
+        .entry_point = ray_query_aabb::COMP,
         .debug_name = "ray_query_aabb",
     };
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };

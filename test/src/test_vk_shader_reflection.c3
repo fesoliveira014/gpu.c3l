@@ -24,14 +24,6 @@ const char[*] REFLECT_BAD_SAMPLED_CUBE_SPIRV =
     $embed("shaders/bad_sampled_cube_binding.comp.spv");
 const char[*] REFLECT_BAD_UNKNOWN_HEAP_SPIRV =
     $embed("shaders/bad_unknown_heap_binding.comp.spv");
-const char[*] REFLECT_RAY_QUERY_SPIRV =
-    $embed("shaders/ray_query_include.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_SET_SPIRV =
-    $embed("shaders/bad_ray_query_set.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_BINDING_SPIRV =
-    $embed("shaders/bad_ray_query_binding.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_TYPE_SPIRV =
-    $embed("shaders/bad_ray_query_type.comp.spv");
 const char[*] REFLECT_OVERSIZED_PUSH_SPIRV = $embed("shaders/oversized_push.comp.spv");
 const char[*] REFLECT_INLINE_ROOT_SPIRV = $embed("shaders/root_inline.comp.spv");
 const char[*] REFLECT_TINT_FRAG_SPIRV = tint::FRAG_SPIRV;
@@ -262,6 +254,7 @@ fn void? check_fixture_root_abi(
 fn void? check_fixture_heap_convention(
     char[] spirv,
     bool acceleration_structures_enabled,
+    ZString entry_point = "main",
 ) {
     ulong[spvreflect::SHADER_MODULE_SIZE / 8] module_storage;
     spvreflect::ShaderModule* reflect_module =
@@ -276,7 +269,7 @@ fn void? check_fixture_heap_convention(
     defer reflect_module.destroy();
     vk::check_heap_convention(
         reflect_module,
-        "main",
+        entry_point,
         acceleration_structures_enabled,
     )!;
 }
@@ -433,25 +426,29 @@ fn void dimensional_heap_bindings_are_validated() @test {
 }
 
 fn void ray_query_heap_reflection_distinguishes_feature_and_abi_faults() @test {
-    check_fixture_heap_convention(REFLECT_RAY_QUERY_SPIRV[..], true)!!;
+    check_fixture_heap_convention(ray_query_include::COMP_SPIRV[..], true, ray_query_include::COMP)!!;
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_RAY_QUERY_SPIRV[..],
+        ray_query_include::COMP_SPIRV[..],
         false,
+        ray_query_include::COMP,
     )) == gpu::UNSUPPORTED_FEATURE,
         "a conforming binding-5 interface requires device opt-in");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_SET_SPIRV[..],
+        bad_ray_query_set::COMP_SPIRV[..],
         true,
+        bad_ray_query_set::COMP,
     )) == gpu::SHADER_INVALID,
         "an acceleration structure outside set zero is invalid");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_BINDING_SPIRV[..],
+        bad_ray_query_binding::COMP_SPIRV[..],
         true,
+        bad_ray_query_binding::COMP,
     )) == gpu::SHADER_INVALID,
         "an acceleration structure outside binding five is invalid");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_TYPE_SPIRV[..],
+        bad_ray_query_type::COMP_SPIRV[..],
         true,
+        bad_ray_query_type::COMP,
     )) == gpu::SHADER_INVALID,
         "binding five rejects non-acceleration-structure descriptors");
 }
