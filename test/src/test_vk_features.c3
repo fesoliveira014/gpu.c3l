@@ -371,7 +371,8 @@ fn void required_features_present_ok() @test {
         .set_timeline_semaphore(vk::TRUE);
     vk::PhysicalDeviceVulkan13Features v13 = vk::physical_device_vulkan13features()
         .set_synchronization2(vk::TRUE)
-        .set_dynamic_rendering(vk::TRUE);
+        .set_dynamic_rendering(vk::TRUE)
+        .set_shader_zero_initialize_workgroup_memory(vk::TRUE);
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color =
         dynamic_color_features_with_required();
     vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =
@@ -397,7 +398,8 @@ fn void required_features_reject_only_missing_dynamic_color() @test {
     vk::PhysicalDeviceVulkan13Features v13 =
         vk::physical_device_vulkan13features()
             .set_synchronization2(vk::TRUE)
-            .set_dynamic_rendering(vk::TRUE);
+            .set_dynamic_rendering(vk::TRUE)
+            .set_shader_zero_initialize_workgroup_memory(vk::TRUE);
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color =
         vk::physical_device_extended_dynamic_state3features_ext();
     vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT
@@ -536,7 +538,8 @@ fn void missing_shader_int64_rejected() @test {
         .set_timeline_semaphore(vk::TRUE);
     vk::PhysicalDeviceVulkan13Features v13 = vk::physical_device_vulkan13features()
         .set_synchronization2(vk::TRUE)
-        .set_dynamic_rendering(vk::TRUE);
+        .set_dynamic_rendering(vk::TRUE)
+        .set_shader_zero_initialize_workgroup_memory(vk::TRUE);
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color =
         dynamic_color_features_with_required();
     vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =
@@ -559,7 +562,8 @@ fn void missing_indirect_features_rejected() @test {
         .set_timeline_semaphore(vk::TRUE);
     vk::PhysicalDeviceVulkan13Features v13 = vk::physical_device_vulkan13features()
         .set_synchronization2(vk::TRUE)
-        .set_dynamic_rendering(vk::TRUE);
+        .set_dynamic_rendering(vk::TRUE)
+        .set_shader_zero_initialize_workgroup_memory(vk::TRUE);
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color =
         dynamic_color_features_with_required();
     vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =
@@ -603,7 +607,8 @@ fn void raster_feature_requirements_rejected_individually() @test {
         .set_timeline_semaphore(vk::TRUE);
     vk::PhysicalDeviceVulkan13Features v13 = vk::physical_device_vulkan13features()
         .set_synchronization2(vk::TRUE)
-        .set_dynamic_rendering(vk::TRUE);
+        .set_dynamic_rendering(vk::TRUE)
+        .set_shader_zero_initialize_workgroup_memory(vk::TRUE);
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color =
         dynamic_color_features_with_required();
     vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =

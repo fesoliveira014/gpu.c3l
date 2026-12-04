@@ -1,7 +1,8 @@
 {
   "langrev": "1",
-  "dependency-search-paths": [ "../../..", "../../lib" ],
-  "dependencies": [ "gpu", "vk", "vma", "spvreflect" ],
+  // The c3sl support library comes from the submodule lib/c3sl.
+  "dependency-search-paths": [ "../../..", "../../lib", "../../lib/c3sl/lib" ],
+  "dependencies": [ "gpu", "vk", "vma", "spvreflect", "c3sl" ],
   "output": "build",
   // The vendored VulkanMemoryAllocator.lib is built /MD (release CRT); linking
   // c3c's dynamic-debug default against it mixes debug/release STL DLLs, which
@@ -10,7 +11,7 @@
   "targets": {
     "hello_gpu": {
       "type": "executable",
-      "sources": [ "src/main.c3" ]
+      "sources": [ "src/main.c3", "shaders/doubler.c3i", "shaders/generated/doubler_pass.c3" ]
     }
   }
 }

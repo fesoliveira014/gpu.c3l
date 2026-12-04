@@ -50,8 +50,10 @@ limits an application must design around.
 ## Required device profile
 
 Vulkan 1.3 with synchronization2, dynamic rendering, timeline semaphores,
-buffer device address, descriptor indexing, extended dynamic state, and the
-dynamic raster and color state used by `GraphicsState`. An adapter that
+buffer device address, descriptor indexing, extended dynamic state, zero
+initialization of workgroup memory (`shaderZeroInitializeWorkgroupMemory`, which
+Vulkan 1.3 requires of every device), and the dynamic raster and color state
+used by `GraphicsState`. An adapter that
 lacks any of these fails `create_device` with `UNSUPPORTED_FEATURE`.
 
 Optional capabilities are reported in `DeviceCaps`: asynchronous compute,

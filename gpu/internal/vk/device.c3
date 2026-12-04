@@ -1476,6 +1476,7 @@ fn void? check_required_features(
     if (v12.timeline_semaphore == 0)     return gpu::UNSUPPORTED_FEATURE~;
     if (v13.synchronization2 == 0)       return gpu::UNSUPPORTED_FEATURE~;
     if (v13.dynamic_rendering == 0)      return gpu::UNSUPPORTED_FEATURE~;
+    if (v13.shader_zero_initialize_workgroup_memory == 0) return gpu::UNSUPPORTED_FEATURE~;
     if (!required_dynamic_color_features_supported(dynamic_color)) {
         return gpu::UNSUPPORTED_FEATURE~;
     }
@@ -1843,6 +1844,7 @@ fn void? create_logical_device_with_queue_infos(
         vk::physical_device_vulkan13features()
             .set_dynamic_rendering(vk::TRUE)
             .set_synchronization2(vk::TRUE)
+            .set_shader_zero_initialize_workgroup_memory(vk::TRUE)
             .set_maintenance4(vk::TRUE);
     vk::PhysicalDeviceAccelerationStructureFeaturesKHR
         acceleration_structure_features =

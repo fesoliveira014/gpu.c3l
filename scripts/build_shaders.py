@@ -8,6 +8,11 @@ SPIR-V assembly fixtures. Pass --check to verify committed ABI outputs instead
 of rewriting them (exits nonzero on drift); shaders compile in both modes.
 
 Set C3C, GLSLC, or SPIRV_AS to point at specific tool binaries.
+
+The c3sl shaders of examples/getting_started and test/c3sl are compiled
+with c3slc. C3SL_ROOT names the c3sl checkout (the default is the submodule
+lib/c3sl), and C3SLC names the compiler (the default is build/c3slc in that
+checkout). Build c3slc first.
 """
 
 import os
@@ -178,8 +183,23 @@ def gen_tests(tool, check):
     )
 
 
-def build_example(tool):
-    run_tool(tool, "--shader-dir", "examples/getting_started/shaders")
+C3SL_ROOT = Path(os.environ.get("C3SL_ROOT", ROOT / "lib" / "c3sl"))
+C3SL_SHADER_DIRS = ["examples/getting_started/shaders", "test/c3sl/shaders"]
+
+
+def build_c3sl():
+    c3slc = os.environ.get("C3SLC", str(C3SL_ROOT / "build" / "c3slc"))
+    library = C3SL_ROOT / "lib" / "c3sl.c3l"
+    for shader_dir in C3SL_SHADER_DIRS:
+        source_dir = ROOT / shader_dir
+        out_dir = source_dir / "generated"
+        out_dir.mkdir(exist_ok=True)
+        for shader in sorted(source_dir.glob("*.c3sl")):
+            subprocess.run(
+                [c3slc, "-o", str(out_dir), "-I", str(library), "-I", str(source_dir), str(shader)],
+                check=True,
+            )
+            print(f"compiled {shader.relative_to(ROOT)} with c3slc")
 
 
 def assemble_fixtures():
@@ -205,7 +225,7 @@ def main():
     tool = build_tool()
     gen_core(tool, check)
     gen_tests(tool, check)
-    build_example(tool)
+    build_c3sl()
     assemble_fixtures()
 
 

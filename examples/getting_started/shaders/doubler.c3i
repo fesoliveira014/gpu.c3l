@@ -1,0 +1,15 @@
+module hello_gpu::doubler;
+import c3sl;
+
+const uint GROUP_SIZE = 64;
+
+<* The root record. The host writes it, and the shader reads it through the push block. *>
+struct DoublerRoot {
+    GpuPtr{float} input;
+    GpuPtr{float} output;
+    uint count;
+}
+
+struct DoublerPush {
+    GpuPtr{DoublerRoot} root;
+}

@@ -1,0 +1,10 @@
+module hello_gpu::doubler_pass;
+import c3sl, hello_gpu::doubler;
+
+fn void compute(DoublerPush push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(doubler::GROUP_SIZE, 1, 1) {
+    DoublerRoot root = push.root.load();
+    if (id.x < root.count) {
+        root.output[id.x] = root.input[id.x] * 2.0f;
+    }
+}

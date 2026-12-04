@@ -42,3 +42,6 @@ dist/
 .claude/
 .codex/
 .codex-worktrees/
+
+# The SPIR-V and C3 bindings that c3slc writes
+**/shaders/generated/

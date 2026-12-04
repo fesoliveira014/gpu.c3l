@@ -371,8 +371,8 @@ Targets are `linux-x64` and `windows-x64` on C3 0.8.6. Nothing links the
 Vulkan loader: `create_runtime` opens it at run time, so a program starts
 without one and gets `BACKEND_LOADER_MISSING`. Required at runtime: a
 Vulkan 1.3 loader and driver with synchronization2, dynamic rendering,
-timeline semaphores, buffer device address, descriptor indexing, and extended
-dynamic state. The library requires all of them; it does not emulate missing
+timeline semaphores, buffer device address, descriptor indexing, extended
+dynamic state, and zero initialization of workgroup memory. The library requires all of them; it does not emulate missing
 features. Unsupported adapters fail `create_device` with
 `UNSUPPORTED_FEATURE`.
 
