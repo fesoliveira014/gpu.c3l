@@ -7,19 +7,16 @@ import c3sl;
 
 // ---- Handles, shared values, and faults ----
 
-// Shared-ABI vector aliases: plain SIMD vectors (element-aligned in structs;
-// std430 vector alignment comes from explicit padding validated by the ABI
-// generator, not from these types).
-alias Vec2f = float[<2>];
+// Shared vector and matrix types, the types of the c3sl support library:
+// plain SIMD vectors, aligned to their element in structs. A file that also
+// imports c3sl names them with a module prefix, because C3 reports two
+// aliases with one name as ambiguous.
+alias Vec2f = c3sl::Vec2f;
+alias Vec4f = c3sl::Vec4f;
+alias Vec4u = c3sl::Vec4u;
 
-// Same shared-ABI rules as Vec2f.
-alias Vec4f = float[<4>];
-
-// Same shared-ABI rules as Vec2f.
-alias Vec4u = uint[<4>];
-
-// Column-major: element [c] is column c, matching std430 `mat4`.
-alias Mat4f = float[<4>][4];
+// std::math::Matrix4f, stored column by column like a GLSL `mat4`.
+alias Mat4f = c3sl::Mat4f;
 $assert Vec2f::size == 8;
 $assert Vec4f::size == 16;
 $assert Vec4u::size == 16;

@@ -148,7 +148,7 @@ Layout rules:
 | `T[N]` | N × stride | alignment of `T` |
 
 Avoid `vec3`; `mat4` is the only matrix type and is column-major (`Mat4f`
-element `[c]` is column `c`). An array's stride is the element size rounded
+is `std::math::Matrix4f`, which stores `m00`, `m10`, `m20`, `m30` first). An array's stride is the element size rounded
 up to the element alignment. Pad explicitly where C3 packing and std430
 differ. Do not hand-write both sides; use the
 [generator](#schema-generator).
