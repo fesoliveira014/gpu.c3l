@@ -1,0 +1,94 @@
+<*
+ The gpu.c3l conventions for c3sl shaders: the push header of each pipeline kind, the descriptor heap
+ bindings, and the heap access functions. The bindings match gpu/internal/vk/descriptor_heap.c3.
+
+ A TextureIndex or SamplerIndex value is the heap slot plus one; zero is invalid. A texture must be in the
+ layout its usage implies: a sampled-only texture in SHADER_READ, a storage texture in GENERAL.
+*>
+module gpu::shader;
+import c3sl, gpu;
+
+Texture2d{float}[]      texture_heap      @Binding(0, 0);
+Image2d{float}[]        storage_heap      @Binding(0, 1);
+Sampler[]               sampler_heap      @Binding(0, 2);
+Texture3d{float}[]      texture_3d_heap   @Binding(0, 3);
+Image3d{float}[]        storage_3d_heap   @Binding(0, 4);
+TextureCube{float}[]    texture_cube_heap @Binding(0, 6);
+// An integer view of binding 0, for stencil aspects and integer color formats.
+Texture2d{uint}[]       utexture_heap     @Binding(0, 0);
+
+<* The push header of a compute or ray tracing pipeline, 8 bytes. *>
+struct ComputePush <Root> {
+    GpuPtr{Root} root;
+}
+
+<* The push header of a graphics pipeline, 16 bytes. A mesh or task shader gets its root in `vertex_root`. *>
+struct GraphicsPush <VertexRoot, FragmentRoot> {
+    GpuPtr{VertexRoot}   vertex_root;
+    GpuPtr{FragmentRoot} fragment_root;
+}
+
+fn uint slot(uint index) => index - 1;
+
+<* Read one texel of an integer texture, such as a stencil aspect. *>
+fn uint fetch_uint(TextureIndex texture, int[<2>] texel, int lod) {
+    return utexture_heap[slot(texture.value)].fetch(texel, lod).x;
+}
+
+<* Sample at level 0. Any stage. *>
+fn float[<4>] sample_2d(TextureIndex texture, SamplerIndex sampler, float[<2>] uv) {
+    return texture_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], uv, 0.0f);
+}
+
+<* Sample with the level from the derivatives. Fragment stage only. *>
+fn float[<4>] sample_2d_implicit(TextureIndex texture, SamplerIndex sampler, float[<2>] uv) {
+    return texture_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], uv);
+}
+
+<* Sample at level 0. Any stage. *>
+fn float[<4>] sample_3d(TextureIndex texture, SamplerIndex sampler, float[<3>] uvw) {
+    return texture_3d_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], uvw, 0.0f);
+}
+
+<* Sample with the level from the derivatives. Fragment stage only. *>
+fn float[<4>] sample_3d_implicit(TextureIndex texture, SamplerIndex sampler, float[<3>] uvw) {
+    return texture_3d_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], uvw);
+}
+
+<* Sample a cube texture by direction at an explicit level. Any stage. *>
+fn float[<4>] sample_cube_lod(TextureIndex texture, SamplerIndex sampler, float[<3>] direction, float lod) {
+    return texture_cube_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], direction, lod);
+}
+
+<* Sample a cube texture by direction at level 0. Any stage. *>
+fn float[<4>] sample_cube(TextureIndex texture, SamplerIndex sampler, float[<3>] direction) {
+    return sample_cube_lod(texture, sampler, direction, 0.0f);
+}
+
+<* Sample a cube texture with the level from the derivatives. Fragment stage only. *>
+fn float[<4>] sample_cube_implicit(TextureIndex texture, SamplerIndex sampler, float[<3>] direction) {
+    return texture_cube_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], direction);
+}
+
+<* Compare depth at level 0: `coord.xy` is the position, `coord.z` the reference. The sampler must have a
+   compare operation. Any stage. *>
+fn float sample_shadow_2d(TextureIndex texture, SamplerIndex sampler, float[<3>] coord) {
+    return texture_heap[slot(texture.value)].sample_compare_lod(
+        sampler_heap[slot(sampler.value)], coord.xy, coord.z, 0.0f);
+}
+
+fn float[<4>] load_storage(TextureIndex texture, int[<2>] coord) {
+    return storage_heap[slot(texture.value)].load(coord);
+}
+
+fn void store_storage(TextureIndex texture, int[<2>] coord, float[<4>] value) {
+    storage_heap[slot(texture.value)].store(coord, value);
+}
+
+fn float[<4>] load_storage_3d(TextureIndex texture, int[<3>] coord) {
+    return storage_3d_heap[slot(texture.value)].load(coord);
+}
+
+fn void store_storage_3d(TextureIndex texture, int[<3>] coord, float[<4>] value) {
+    storage_3d_heap[slot(texture.value)].store(coord, value);
+}
