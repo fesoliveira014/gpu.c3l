@@ -176,6 +176,10 @@ uint max_targets = caps.max_color_attachments;
 - selected queue roles, `async_compute`, and `presentation_enabled`;
 - `draw_indirect_count`, `generated_work`, `line_polygon_mode`,
   `clip_distance`, `sample_rate_shading`;
+- `scalar_block_layout`, `int64_buffer_atomics`, `int64_shared_atomics`, and
+  `subgroups` (`SubgroupCaps`: the subgroup `size`, the supported operation
+  groups, and the stages with subgroup operations). The device enables each
+  feature when the adapter has it; no device needs them;
 - `depth_resolve_modes` (`DepthResolveSupport`: `sample_zero` is always set;
   `min` and `max` where the device resolves depth that way);
 - `texture_heap_capacity`, `sampler_heap_capacity`, `max_color_attachments`,

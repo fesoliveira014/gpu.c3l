@@ -35,7 +35,18 @@ stage interface. Mismatches return `SHADER_INVALID`. A module that declares
 the `ClipDistance` capability, for example by writing `gl_ClipDistance`, needs
 `caps.clip_distance`; one that declares `SampleRateShading`, for example by
 reading `gl_SampleID` or `gl_SamplePosition`, needs `caps.sample_rate_shading`.
+A module that declares a subgroup group capability, such as
+`GroupNonUniformArithmetic`, needs that group in `caps.subgroups.operations`.
+A module with a subgroup operation also needs its stage in
+`caps.subgroups.stages`. A module with a 64-bit integer atomic operation needs
+`caps.int64_buffer_atomics` for one on buffer memory and
+`caps.int64_shared_atomics` for one on workgroup memory.
 Otherwise pipeline creation returns `UNSUPPORTED_FEATURE`.
+
+SPIR-V has no capability for the scalar block layout. A c3sl binding gives
+`<ENTRY>_NEEDS_SCALAR_BLOCK_LAYOUT` for each entry point; pass it in
+`ShaderDesc.needs_scalar_block_layout`. Pipeline creation returns
+`UNSUPPORTED_FEATURE` when it is set and `caps.scalar_block_layout` is false.
 
 `entry_point` is null or between 1 and `MAX_SHADER_ENTRY_POINT_BYTES` bytes
 long. This is a contract: a violation panics in safe builds.

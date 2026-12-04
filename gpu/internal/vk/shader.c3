@@ -751,6 +751,16 @@ fn void? normalize_shader_input(
             invariant:      "SPIR-V magic must be valid",
         )~;
     }
+    if (desc.needs_scalar_block_layout && !state.caps.scalar_block_layout) {
+        return report_shader_contract_failure(
+            state:          state,
+            operation:      operation,
+            public_fault:   gpu::UNSUPPORTED_FEATURE,
+            debug_name:     desc.debug_name,
+            rejected_field: rejected_field,
+            invariant:      "needs_scalar_block_layout requires DeviceCaps.scalar_block_layout",
+        )~;
+    }
 
     *out_input = {
         .spirv      = desc.spirv,
@@ -763,15 +773,73 @@ fn void? normalize_shader_input(
     copy_entry_point(&out_input.entry_point[0], entry_point);
 }
 
+<* The ShaderStages bit of a shader role. Pure. *>
+fn gpu::ShaderStages shader_role_stage(gpu::internal::ShaderRole role) @private {
+    switch (role) {
+        case COMPUTE:        return { .compute = true };
+        case VERTEX:         return { .vertex = true };
+        case FRAGMENT:       return { .fragment = true };
+        case RAY_GENERATION: return { .ray_generation = true };
+        case MISS:           return { .miss = true };
+        case CLOSEST_HIT:    return { .closest_hit = true };
+        case ANY_HIT:        return { .any_hit = true };
+        case INTERSECTION:   return { .intersection = true };
+        case CALLABLE:       return { .callable = true };
+        case TASK:           return { .task = true };
+        case MESH:           return { .mesh = true };
+    }
+}
+
 <* Fault UNSUPPORTED_FEATURE when the module declares an optional-feature
-   capability the device lacks. *>
+   capability the device lacks, or uses subgroup operations that the device
+   does not support in the stage. *>
 fn void? check_optional_capabilities(
     VkDeviceState* state,
     ZString operation,
     ZString debug_name,
     ZString rejected_field,
+    gpu::internal::ShaderRole role,
     uint[] words,
 ) @private {
+    uint subgroup_operations = gpu::internal::spirv_subgroup_operations(words);
+    if ((subgroup_operations & ~(uint)state.caps.subgroups.operations) != 0) {
+        return report_shader_contract_failure(
+            state:          state,
+            operation:      operation,
+            public_fault:   gpu::UNSUPPORTED_FEATURE,
+            debug_name:     debug_name,
+            rejected_field: rejected_field,
+            invariant:      "subgroup operation groups require DeviceCaps.subgroups.operations",
+        )~;
+    }
+    if (subgroup_operations != 0
+        && ((uint)shader_role_stage(role) & (uint)state.caps.subgroups.stages) == 0
+        && gpu::internal::spirv_has_group_operation(words)) {
+        return report_shader_contract_failure(
+            state:          state,
+            operation:      operation,
+            public_fault:   gpu::UNSUPPORTED_FEATURE,
+            debug_name:     debug_name,
+            rejected_field: rejected_field,
+            invariant:      "subgroup operations require the stage in DeviceCaps.subgroups.stages",
+        )~;
+    }
+
+    if (gpu::internal::spirv_declares_capability(words, gpu::internal::SPIRV_CAPABILITY_INT64_ATOMICS)) {
+        gpu::internal::Int64AtomicMemory memory = gpu::internal::spirv_int64_atomic_memory(words);
+        if ((memory.buffer && !state.caps.int64_buffer_atomics)
+            || (memory.shared && !state.caps.int64_shared_atomics)) {
+            return report_shader_contract_failure(
+                state:          state,
+                operation:      operation,
+                public_fault:   gpu::UNSUPPORTED_FEATURE,
+                debug_name:     debug_name,
+                rejected_field: rejected_field,
+                invariant:      "Int64Atomics requires DeviceCaps.int64_buffer_atomics or int64_shared_atomics",
+            )~;
+        }
+    }
+
     if (!state.caps.clip_distance && gpu::internal::spirv_declares_capability(
         words,
         gpu::internal::SPIRV_CAPABILITY_CLIP_DISTANCE,
@@ -925,6 +993,7 @@ fn PipelineShaderModule? create_pipeline_shader_module_with_ops(
         operation:      operation,
         debug_name:     code.debug_name,
         rejected_field: rejected_field,
+        role:           code.role,
         words:          code.spirv_words[:code.spirv.len / uint::size],
     )!;
 

@@ -443,6 +443,45 @@ struct MeshShaderCaps {
     uint  max_mesh_output_primitives;
 }
 
+<* Subgroup operation groups, with the bit values of VkSubgroupFeatureFlagBits.
+   The <ENTRY>_SUBGROUP_OPERATIONS constant of a c3sl binding has the same
+   values. *>
+bitstruct SubgroupOperations : uint {
+    bool basic            : 0;
+    bool vote             : 1;
+    bool arithmetic       : 2;
+    bool ballot           : 3;
+    bool shuffle          : 4;
+    bool shuffle_relative : 5;
+    bool clustered        : 6;
+    bool quad             : 7;
+}
+
+<* Shader stages, with the bit values of VkShaderStageFlagBits. *>
+bitstruct ShaderStages : uint {
+    bool vertex         : 0;
+    bool fragment       : 4;
+    bool compute        : 5;
+    bool task           : 6;
+    bool mesh           : 7;
+    bool ray_generation : 8;
+    bool any_hit        : 9;
+    bool closest_hit    : 10;
+    bool miss           : 11;
+    bool intersection   : 12;
+    bool callable       : 13;
+}
+
+<* Subgroup support of the device. Pipeline creation fails with
+   UNSUPPORTED_FEATURE when the SPIR-V declares the capability of a group
+   that is not in `operations`, or has a subgroup operation and its stage is
+   not in `stages`. *>
+struct SubgroupCaps {
+    uint               size;
+    SubgroupOperations operations;
+    ShaderStages       stages;
+}
+
 <* Capabilities of the created device. Query with get_device_caps instead of
    hardcoding limits. *>
 struct DeviceCaps {
@@ -460,6 +499,13 @@ struct DeviceCaps {
     // GraphicsPipelineDesc.min_sample_shading above 0, and shaders that read
     // SampleId or SamplePosition.
     bool sample_rate_shading;
+    // ShaderDesc.needs_scalar_block_layout may be set.
+    bool scalar_block_layout;
+    // Shaders may use 64-bit integer atomic operations on buffer memory.
+    bool int64_buffer_atomics;
+    // Shaders may use 64-bit integer atomic operations on workgroup memory.
+    bool int64_shared_atomics;
+    SubgroupCaps subgroups;
     // Depth resolve modes DepthTargetDesc.resolve_mode accepts.
     DepthResolveSupport depth_resolve_modes;
     TimestampCaps timestamps;
@@ -1202,11 +1248,16 @@ const ColorWriteMask COLOR_WRITE_ALL = {
 
 <* Borrowed SPIR-V input for one pipeline stage. A null entry point selects
    `main`; a name is 1 to `MAX_SHADER_ENTRY_POINT_BYTES` bytes long. The
-   enclosing field determines the role. Storage is call-scoped. *>
+   enclosing field determines the role. Storage is call-scoped.
+   Set `needs_scalar_block_layout` from the <ENTRY>_NEEDS_SCALAR_BLOCK_LAYOUT
+   constant of a c3sl binding: SPIR-V has no capability for the feature.
+   Pipeline creation fails with UNSUPPORTED_FEATURE when it is set and
+   DeviceCaps.scalar_block_layout is false. *>
 struct ShaderDesc {
     char[]  spirv;
     ZString entry_point;
     ZString debug_name;
+    bool    needs_scalar_block_layout;
 }
 
 <* Depth test/write state; the zero value means depth off. *>

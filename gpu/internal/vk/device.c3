@@ -50,6 +50,10 @@ const ZString DEFERRED_HOST_OPERATIONS_EXTENSION =
 const uint GENERATED_WORK_TOKEN_COUNT  = 2;
 const uint GENERATED_WORK_TOKEN_OFFSET = 16;
 const uint GENERATED_WORK_RECORD_SIZE  = 40;
+// The VkSubgroupFeatureFlagBits and VkShaderStageFlagBits bits that
+// gpu::SubgroupOperations and gpu::ShaderStages name.
+const uint SUBGROUP_OPERATIONS_REPORTED = 0xFF;
+const uint SHADER_STAGES_REPORTED       = 0x3FF1;
 
 enum DeviceCreationCheckpoint : uint {
     NONE,
@@ -121,6 +125,9 @@ struct VkDeviceState @public {
     void*                      debug_user_data;
     bool                       memory_budget_enabled;
     bool                       draw_indirect_count;
+    bool                       scalar_block_layout;
+    bool                       int64_buffer_atomics;
+    bool                       int64_shared_atomics;
     GeneratedWorkSupport       generated_work;
     RayTracingCandidateSupport ray_tracing_support;
     bool                       acceleration_structures_enabled;
@@ -965,6 +972,9 @@ fn gpu::Device? create_vk_device_from_runtime(
         return gpu::UNSUPPORTED_FEATURE~;
     }
     state.draw_indirect_count = features12.draw_indirect_count != 0;
+    state.scalar_block_layout = features12.scalar_block_layout != 0;
+    state.int64_buffer_atomics = features12.shader_buffer_int64atomics != 0;
+    state.int64_shared_atomics = features12.shader_shared_int64atomics != 0;
     state.generated_work = query_generated_work_support(
         physical_device:        state.physical_device,
         extension_supported:    generated_work_extension,
@@ -1946,6 +1956,15 @@ fn void? create_logical_device_with_queue_infos(
     if (state.draw_indirect_count) {
         features12 = features12.set_draw_indirect_count(vk::TRUE);
     }
+    if (state.scalar_block_layout) {
+        features12 = features12.set_scalar_block_layout(vk::TRUE);
+    }
+    if (state.int64_buffer_atomics) {
+        features12 = features12.set_shader_buffer_int64atomics(vk::TRUE);
+    }
+    if (state.int64_shared_atomics) {
+        features12 = features12.set_shader_shared_int64atomics(vk::TRUE);
+    }
     vk::PhysicalDeviceVulkan11Features features11 = vk::physical_device_vulkan11features()
         .set_shader_draw_parameters(vk::TRUE)
         .set_next(&features12);
@@ -2078,6 +2097,9 @@ fn gpu::DeviceCaps build_caps(
 ) @private {
     vk::PhysicalDeviceDepthStencilResolveProperties resolve_props =
         vk::physical_device_depth_stencil_resolve_properties();
+    vk::PhysicalDeviceSubgroupProperties subgroup_props =
+        vk::physical_device_subgroup_properties();
+    resolve_props = resolve_props.set_next(&subgroup_props);
     vk::PhysicalDeviceTimelineSemaphoreProperties timeline_props =
         vk::physical_device_timeline_semaphore_properties()
             .set_next(&resolve_props);
@@ -2096,6 +2118,18 @@ fn gpu::DeviceCaps build_caps(
         .line_polygon_mode          = inputs.line_polygon_mode,
         .clip_distance              = inputs.clip_distance,
         .sample_rate_shading        = inputs.sample_rate_shading,
+        .scalar_block_layout        = v12.scalar_block_layout != 0,
+        .int64_buffer_atomics       = v12.shader_buffer_int64atomics != 0,
+        .int64_shared_atomics       = v12.shader_shared_int64atomics != 0,
+        .subgroups                  = {
+            .size       = subgroup_props.subgroup_size,
+            .operations = (gpu::SubgroupOperations)(
+                (uint)subgroup_props.supported_operations & SUBGROUP_OPERATIONS_REPORTED
+            ),
+            .stages     = (gpu::ShaderStages)(
+                (uint)subgroup_props.supported_stages & SHADER_STAGES_REPORTED
+            ),
+        },
         .depth_resolve_modes        = depth_resolve_support(
             resolve_props.supported_depth_resolve_modes,
         ),

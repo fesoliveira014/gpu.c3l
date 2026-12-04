@@ -1656,6 +1656,75 @@ fn void line_polygon_mode_respects_optional_feature() @test {
     gpu::destroy_pipeline(&device, line_pipeline)!!;
 }
 
+fn void assert_compute_unsupported(gpu::Device* device, gpu::ComputePipelineDesc* desc, String message) {
+    uint entries_before = cache_entry_count(device);
+    assert(@catch(gpu::create_compute_pipeline(device, desc)) == gpu::UNSUPPORTED_FEATURE, "%s", message);
+    assert(cache_entry_count(device) == entries_before, "an unsupported shader publishes no cache entry");
+}
+
+fn void assert_compute_created(gpu::Device* device, gpu::ComputePipelineDesc* desc) {
+    gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(device, desc)!!;
+    gpu::destroy_pipeline(device, pipeline)!!;
+}
+
+fn void compute_shader_features_respect_device_caps() @test {
+    VulkanValidationCapture validation;
+    gpu::Device device = make_offscreen_test_device(&validation);
+    defer destroy_test_device(&device)!!;
+    validation.errors = 0;
+    vk::VkDeviceState* state = cache_test_state(&device);
+    gpu::DeviceCaps device_caps = state.caps;
+
+    gpu::ComputePipelineDesc subgroup_sum = {
+        .shader = {
+            .spirv       = optional_features::SUBGROUP_SUM_SPIRV[..],
+            .entry_point = optional_features::SUBGROUP_SUM,
+        },
+    };
+    gpu::ComputePipelineDesc buffer_count = {
+        .shader = {
+            .spirv       = optional_features::BUFFER_COUNT_SPIRV[..],
+            .entry_point = optional_features::BUFFER_COUNT,
+        },
+    };
+    gpu::ComputePipelineDesc shared_count = {
+        .shader = {
+            .spirv       = optional_features::SHARED_COUNT_SPIRV[..],
+            .entry_point = optional_features::SHARED_COUNT,
+        },
+    };
+    gpu::ComputePipelineDesc scalar_root = {
+        .shader = {
+            .spirv                     = root_pointer::COMP_SPIRV[..],
+            .entry_point               = root_pointer::COMP,
+            .needs_scalar_block_layout = true,
+        },
+    };
+
+    state.caps.subgroups.operations.arithmetic = false;
+    assert_compute_unsupported(&device, &subgroup_sum, "a subgroup group the device lacks faults UNSUPPORTED_FEATURE");
+    state.caps = device_caps;
+    state.caps.subgroups.stages.compute = false;
+    assert_compute_unsupported(&device, &subgroup_sum, "a subgroup operation in an unsupported stage faults");
+    state.caps = device_caps;
+    state.caps.int64_buffer_atomics = false;
+    assert_compute_unsupported(&device, &buffer_count, "a 64-bit buffer atomic without the feature faults");
+    if (device_caps.int64_shared_atomics) assert_compute_created(&device, &shared_count);
+    state.caps = device_caps;
+    state.caps.int64_shared_atomics = false;
+    assert_compute_unsupported(&device, &shared_count, "a 64-bit shared atomic without the feature faults");
+    if (device_caps.int64_buffer_atomics) assert_compute_created(&device, &buffer_count);
+    state.caps = device_caps;
+    state.caps.scalar_block_layout = false;
+    assert_compute_unsupported(&device, &scalar_root, "needs_scalar_block_layout without the feature faults");
+    state.caps = device_caps;
+
+    bool subgroup_sum_supported = device_caps.subgroups.operations.arithmetic && device_caps.subgroups.stages.compute;
+    if (subgroup_sum_supported) assert_compute_created(&device, &subgroup_sum);
+    if (device_caps.scalar_block_layout) assert_compute_created(&device, &scalar_root);
+    assert(validation.errors == 0, "pipelines that pass the feature checks are validation-clean");
+}
+
 fn void clip_distance_respects_optional_feature() @test {
     VulkanValidationCapture validation;
     gpu::RuntimeDesc desc = {

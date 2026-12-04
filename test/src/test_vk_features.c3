@@ -1,8 +1,10 @@
 module gpu_test;
 
 import gpu;
+import gpu::internal @public;
 import gpu::internal::vk @public;
 import vk;
+import test_shader;
 
 // Pure-CPU: feeds the feature gate synthetic structs, no ICD required.
 
@@ -1626,4 +1628,40 @@ fn void sparse_texture_feature_plan_ignores_features_when_not_requested() @test 
     vk::SparseTextureFeaturePlan plan =
         vk::resolve_sparse_texture_feature_plan(false, null)!!;
     assert(!plan.enabled && !plan.image_2d && !plan.image_3d);
+}
+
+fn uint[] spirv_words(char[] spirv) {
+    uint[] words = mem::temp_array(uint, spirv.len / uint::size);
+    mem::copy(words.ptr, spirv.ptr, words.len * uint::size);
+    return words;
+}
+
+fn void spirv_subgroup_scan_reads_groups_and_operations() @test {
+    @pool() {
+        uint[] sum = spirv_words(optional_features::SUBGROUP_SUM_SPIRV[..]);
+        assert(gpu::internal::spirv_subgroup_operations(sum) == optional_features::SUBGROUP_SUM_SUBGROUP_OPERATIONS,
+            "the declared groups match the c3sl binding constant");
+        assert(gpu::internal::spirv_has_group_operation(sum), "a subgroup sum is a group operation");
+
+        uint[] count = spirv_words(optional_features::BUFFER_COUNT_SPIRV[..]);
+        assert(gpu::internal::spirv_subgroup_operations(count) == 0, "a module without groups declares none");
+        assert(!gpu::internal::spirv_has_group_operation(count), "a module without groups has no group operation");
+    };
+}
+
+fn void spirv_int64_atomic_scan_follows_the_pointer() @test {
+    @pool() {
+        gpu::internal::Int64AtomicMemory buffer = gpu::internal::spirv_int64_atomic_memory(
+            spirv_words(optional_features::BUFFER_COUNT_SPIRV[..]));
+        assert(buffer.buffer && !buffer.shared, "an atomic on a GpuPtr{ulong} touches buffer memory only");
+
+        // The entry point also stores the count through a GpuPtr{ulong}, but not atomically.
+        gpu::internal::Int64AtomicMemory shared = gpu::internal::spirv_int64_atomic_memory(
+            spirv_words(optional_features::SHARED_COUNT_SPIRV[..]));
+        assert(!shared.buffer && shared.shared, "an atomic on a workgroup ulong touches shared memory only");
+
+        uint[5] header = { 0x07230203, 0x00010600, 0, 1 << 20, 0 };
+        gpu::internal::Int64AtomicMemory malformed = gpu::internal::spirv_int64_atomic_memory(header[..]);
+        assert(malformed.buffer && malformed.shared, "a bound past the word count reports both kinds");
+    };
 }
