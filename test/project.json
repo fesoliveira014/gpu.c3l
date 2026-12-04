@@ -6,8 +6,8 @@
   // Consumer-style resolution is exercised by examples/getting_started and
   // the gpu.c3l-samples repository.
   "warnings": [ "no-unused" ],
-  "dependency-search-paths": [ "../lib" ],
-  "dependencies": [ "vk", "vma", "spvreflect" ],
+  "dependency-search-paths": [ "../lib", "../lib/c3sl/lib" ],
+  "dependencies": [ "vk", "vma", "spvreflect", "c3sl" ],
   // The vendored VulkanMemoryAllocator.lib is built /MD (release CRT); linking
   // c3c's dynamic-debug default against it mixes debug/release STL DLLs, which
   // crashes in VMA's std::mutex when the runtimes drift apart.
@@ -15,7 +15,11 @@
   "sources": [
     "../gpu/gpu.c3i", "../gpu/gpu.c3", "../gpu/surface/**",
     "../gpu/internal/**", "../gpu/util/**",
-    "src/test_lifetime_helpers.c3", "src/bench_lifetime.c3"
+    "src/test_lifetime_helpers.c3", "src/bench_lifetime.c3",
+    // The shared types of the c3sl test shaders and
+    // the bindings that c3slc writes (scripts/build_shaders.py).
+    "shaders/offscreen.c3i", "shaders/depth.c3i", "shaders/row_sample.c3i",
+    "shaders/overlap.c3i", "shaders/generated/**"
   ],
   "output": "build",
   "targets": {
@@ -106,12 +110,10 @@
         "src/test_vk_root_pointer_compute.c3",
         "src/root_pointer_abi.c3",
         "src/inline_root_abi.c3",
-        "src/tint_abi.c3",
         "src/test_vk_texture_heap.c3",
         "src/test_vk_texture_upload.c3",
         "src/test_vk_texture_copy.c3",
         "src/bindless_abi.c3",
-        "src/offscreen_abi.c3",
         "src/test_vk_shader_reflection.c3",
         "src/test_vk_offscreen_triangle.c3",
         "src/test_vk_ray_tracing_pipeline.c3",
@@ -180,7 +182,6 @@
         "src/test_vk_texture_upload.c3",
         "src/test_vk_texture_copy.c3",
         "src/bindless_abi.c3",
-        "src/offscreen_abi.c3",
         "src/test_vk_shader_reflection.c3",
         "src/test_vk_offscreen_triangle.c3",
         "src/test_vk_ray_tracing_pipeline.c3",
@@ -207,7 +208,6 @@
         "src/test_vk_mesh_draw.c3",
         "src/mesh_abi.c3",
         "src/inline_root_abi.c3",
-        "src/tint_abi.c3",
         "src/test_vk_unified_layouts.c3",
         "src/test_vk_device_loss.c3"
       ]
@@ -241,8 +241,7 @@
         "src/test_vk_indirect_draw.c3",
         "src/indirect_abi.c3",
         "src/generated_work_abi.c3",
-        "src/root_pointer_abi.c3",
-        "src/offscreen_abi.c3"
+        "src/root_pointer_abi.c3"
       ]
     }
   }

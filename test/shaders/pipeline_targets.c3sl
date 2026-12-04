@@ -1,0 +1,11 @@
+module test_shader::pipeline_targets;
+import c3sl;
+
+struct Targets {
+    float[<4>] first  @Location(0);
+    float[<4>] second @Location(1);
+}
+
+fn Targets frag() @Fragment {
+    return { .first = { 1.0f, 0.0f, 0.0f, 0.0f }, .second = { 0.0f, 1.0f, 0.0f, 0.5f } };
+}

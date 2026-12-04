@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu @public;
 
@@ -15,9 +16,9 @@ const char[*] HEAP_VOLUME_SAMPLE_SPIRV =
     $embed("shaders/heap_volume_sample.comp.spv");
 const char[*] HEAP_CUBE_SAMPLE_SPIRV =
     $embed("shaders/heap_cube_sample.comp.spv");
-const char[*] HEAP_OFFSCREEN_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] HEAP_OFFSCREEN_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
-const char[*] ROW_SAMPLE_FRAG_SPIRV = $embed("shaders/row_sample.frag.spv");
+const char[*] HEAP_OFFSCREEN_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] HEAP_OFFSCREEN_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] ROW_SAMPLE_FRAG_SPIRV = row_sample::FRAG_SPIRV;
 
 const uint TEX_SIZE = 16;
 const uint STORAGE_SAMPLE_X = 5;
@@ -712,12 +713,12 @@ fn void storage_write_then_fragment_sample() @test {
 
     gpu::ShaderDesc vertex_shader_desc = {
         .spirv       = HEAP_OFFSCREEN_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc vertex_shader = vertex_shader_desc;
     gpu::ShaderDesc fragment_shader_desc = {
         .spirv       = HEAP_OFFSCREEN_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     gpu::ShaderDesc fragment_shader = fragment_shader_desc;
     gpu::Format[1] pipeline_color_formats = {
@@ -1418,8 +1419,8 @@ fn void row_addressed_render_samples_shader_computed_index() @test {
     };
     gpu::SamplerIndex sampler = gpu::intern_sampler(&device, &sampler_desc)!!;
 
-    gpu::ShaderDesc vert = { .spirv = HEAP_OFFSCREEN_VERT_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc frag = { .spirv = ROW_SAMPLE_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert = { .spirv = HEAP_OFFSCREEN_VERT_SPIRV[..], .entry_point = offscreen::VERT };
+    gpu::ShaderDesc frag = { .spirv = ROW_SAMPLE_FRAG_SPIRV[..], .entry_point = row_sample::FRAG };
     gpu::Format[1] pipeline_color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::GraphicsPipelineDesc pipe_desc = {
         .vertex_shader   = vert,

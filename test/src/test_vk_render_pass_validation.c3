@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -109,11 +110,11 @@ fn gpu::PipelineHandle review_distinct_graphics_pipeline(
 ) {
     gpu::ShaderDesc vertex_desc = {
         .spirv       = VAL_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc fragment_desc = {
         .spirv       = VAL_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     gpu::Format[1] color_formats = { format };
     gpu::GraphicsPipelineDesc desc = {

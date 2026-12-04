@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -9,8 +10,8 @@ import std::io;
 // Headless (lavapipe): GPU-driven indirect execution. A compute pass builds
 // arguments through the root-pointer ABI and explicit barriers order access.
 
-const char[*] IND_VERT_SPIRV  = $embed("shaders/offscreen.vert.spv");
-const char[*] IND_FRAG_SPIRV  = $embed("shaders/offscreen.frag.spv");
+const char[*] IND_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] IND_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 const char[*] IND_BUILD_SPIRV = $embed("shaders/build_indirect.comp.spv");
 const char[*] IND_DOUBLE_SPIRV = $embed("shaders/root_pointer.comp.spv");
 const char[*] IND_GENERATED_WORK_SPIRV = $embed("shaders/generated_work.comp.spv");
@@ -66,9 +67,9 @@ fn gpu::Device make_generated_work_device() {
    white pattern feeding the fragment heap path. *>
 fn IndDrawCtx make_ind_draw_ctx(gpu::Device* device) {
     IndDrawCtx ctx;
-    gpu::ShaderDesc vert_sd = { .spirv = IND_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = IND_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = IND_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = IND_FRAG_SPIRV[..], .entry_point = offscreen::FRAG };
     gpu::ShaderDesc frag = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {

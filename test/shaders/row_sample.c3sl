@@ -1,0 +1,9 @@
+module test_shader::row_sample;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn float[<4>] frag(GraphicsPush{float[<4>], RowSampleRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
+    if ((ulong)push.fragment_root.address == 0) return { 0.0f, 0.0f, 0.0f, 0.0f };
+    RowSampleRoot root = push.fragment_root.load();
+    uint index = root.base.value + root.frame * root.attachment_count + root.attachment;
+    return shader::sample_2d((TextureIndex)index, root.sampler_index, uv);
+}

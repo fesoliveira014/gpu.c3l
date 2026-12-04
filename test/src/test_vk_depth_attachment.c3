@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -10,8 +11,8 @@ import vk;
 // one cache entry across depth variants, depth-only passes, sampled depth,
 // and depth-value readback against exact NDC z.
 
-const char[*] DEPTH_VERT_SPIRV   = $embed("shaders/depth.vert.spv");
-const char[*] DEPTH_FRAG_SPIRV   = $embed("shaders/depth.frag.spv");
+const char[*] DEPTH_VERT_SPIRV = depth::VERT_SPIRV;
+const char[*] DEPTH_FRAG_SPIRV = depth::FRAG_SPIRV;
 const char[*] DEPTH_SAMPLE_SPIRV = $embed("shaders/sample_depth.comp.spv");
 
 const uint DP_RT = 16;
@@ -34,8 +35,8 @@ fn gpu::Device make_depth_device() {
 }
 
 fn DepthCtx make_depth_ctx() {
-    gpu::ShaderDesc vert_sd = { .spirv = DEPTH_VERT_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc frag_sd = { .spirv = DEPTH_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = DEPTH_VERT_SPIRV[..], .entry_point = depth::VERT };
+    gpu::ShaderDesc frag_sd = { .spirv = DEPTH_FRAG_SPIRV[..], .entry_point = depth::FRAG };
     return {
         .vert = vert_sd,
         .frag = frag_sd,

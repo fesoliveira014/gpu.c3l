@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -14,14 +15,13 @@ import std::thread;
 // refcounted cache entries, per-target color state, shared layouts, and dynamic
 // raster state.
 
-const char[*] CACHE_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] CACHE_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
-const char[*] CACHE_TARGETS_FRAG_SPIRV =
-    $embed("shaders/pipeline_targets.frag.spv");
+const char[*] CACHE_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] CACHE_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] CACHE_TARGETS_FRAG_SPIRV = pipeline_targets::FRAG_SPIRV;
 const char[*] CACHE_COMP_SPIRV     = $embed("shaders/root_pointer.comp.spv");
 const char[*] CACHE_ALT_COMP_SPIRV = $embed("shaders/heap_write.comp.spv");
-const char[*] CACHE_CLIP_VERT_SPIRV = $embed("shaders/clip_distance.vert.spv");
-const char[*] CACHE_SAMPLE_ID_FRAG_SPIRV = $embed("shaders/sample_id.frag.spv");
+const char[*] CACHE_CLIP_VERT_SPIRV = clip_distance::VERT_SPIRV;
+const char[*] CACHE_SAMPLE_ID_FRAG_SPIRV = sample_id::FRAG_SPIRV;
 
 const uint CACHE_RT_SIZE = 16;
 const usz CACHE_RT_BYTES = CACHE_RT_SIZE * CACHE_RT_SIZE * 4;
@@ -240,11 +240,11 @@ fn int record_generated_dispatch(void* raw_args) {
 fn CacheShaders make_cache_shaders() {
     gpu::ShaderDesc vert_sd = {
         .spirv       = CACHE_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc frag_sd = {
         .spirv       = CACHE_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     return {
         .vert = vert_sd,
@@ -294,7 +294,7 @@ fn void two_color_targets_lower_independent_blend_and_write_masks() @test {
     CacheShaders shaders = make_cache_shaders();
     gpu::ShaderDesc target_frag_desc = {
         .spirv       = CACHE_TARGETS_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = pipeline_targets::FRAG,
     };
     shaders.frag = target_frag_desc;
 
@@ -1670,7 +1670,7 @@ fn void clip_distance_respects_optional_feature() @test {
     CacheShaders shaders = make_cache_shaders();
     gpu::ShaderDesc clip_vert = {
         .spirv       = CACHE_CLIP_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = clip_distance::VERT,
     };
     shaders.vert = clip_vert;
     gpu::Format[1] pipeline_colors = {
@@ -1713,7 +1713,7 @@ fn void sample_shading_respects_optional_feature() @test {
 
     gpu::ShaderDesc sample_id_shader = {
         .spirv       = CACHE_SAMPLE_ID_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = sample_id::FRAG,
     };
     gpu::GraphicsPipelineDesc sample_id = base_graphics_desc(&shaders, pipeline_colors[..]);
     sample_id.fragment_shader = sample_id_shader;

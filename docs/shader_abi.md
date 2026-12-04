@@ -260,6 +260,30 @@ The indices carry no ownership. Keep the `TextureView` alive while any
 shader can read its index; a destroyed view's slot is reused at once. A
 sampler index lives until the device is destroyed.
 
+### c3sl shaders
+
+A c3sl shader imports `gpu::shader`
+(`gpu/shader/heap.c3sl`). The module declares the same heap bindings and
+the same helper functions, with C3 names: `sample_2d`, `sample_2d_implicit`,
+`sample_3d`, `sample_cube`, `sample_shadow_2d`, `fetch_uint`,
+`load_storage`, `store_storage`, and their `_3d` forms. The helpers take a
+`TextureIndex` and a `SamplerIndex`. The module also declares the push
+headers as generic structs: `ComputePush{Root}` and
+`GraphicsPush{VertexRoot, FragmentRoot}`.
+
+```c3
+fn float[<4>] frag(GraphicsPush{float[<4>], FragRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
+    FragRoot root = push.fragment_root.load();
+    return shader::sample_2d(root.texture_index, root.sampler_index, uv);
+}
+```
+
+`GpuAddress` comes from the c3sl support library, so a `GpuPtr` in a shared
+struct and a `GpuAddress` from the host are the same type. The graphics test
+shaders in `test/shaders/*.c3sl` replace their GLSL forms. Their shared root
+structs are in `test/shaders/*.c3i`, and the tests take the SPIR-V and the
+entry point names from the bindings that `c3slc` writes.
+
 ### Multisample textures
 
 A sampled multisample texture (`TextureUsage` with `color_attach` or

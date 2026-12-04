@@ -14,11 +14,3 @@ $assert OverlapComputeRoot::size == 16;
 $assert $reflect(OverlapComputeRoot.data_gpu).offset == 0;
 $assert $reflect(OverlapComputeRoot.elem_count).offset == 8;
 $assert $reflect(OverlapComputeRoot.iters).offset == 12;
-
-struct OverlapFragRoot {
-    uint iters;
-    uint _pad0;
-}
-$assert OverlapFragRoot::size == 8;
-$assert $reflect(OverlapFragRoot.iters).offset == 0;
-$assert $reflect(OverlapFragRoot._pad0).offset == 4;

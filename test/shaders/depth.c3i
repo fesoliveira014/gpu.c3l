@@ -1,0 +1,10 @@
+module gpu_test;
+import gpu;
+
+struct FetchStencilRoot {
+    GpuAddress   out_gpu;
+    TextureIndex texture_index;
+    uint         x;
+    uint         y;
+    uint         _pad0;
+}

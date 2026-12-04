@@ -1,0 +1,14 @@
+module gpu_test;
+import gpu;
+
+struct FragRoot {
+    TextureIndex texture_index;
+    SamplerIndex sampler_index;
+    uint         _pad0;
+    uint         _pad1;
+}
+
+<* The inline payload of the tint pipeline, after the graphics push header. *>
+struct TintRoot {
+    Vec4f tint;
+}

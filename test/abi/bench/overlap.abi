@@ -7,8 +7,3 @@ root OverlapComputeRoot {
     uint       elem_count;
     uint       iters;
 }
-
-root OverlapFragRoot {
-    uint iters;
-    uint _pad0;
-}

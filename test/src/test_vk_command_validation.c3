@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -8,8 +9,8 @@ import std::atomic::types;
 import std::core::mem;
 import std::io;
 
-const char[*] VAL_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] VAL_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
+const char[*] VAL_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] VAL_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 const char[*] VAL_COMP_SPIRV = $embed("shaders/root_pointer.comp.spv");
 
 const uint VAL_RT = 16;
@@ -266,9 +267,9 @@ struct ValDrawCtx {
 
 fn ValDrawCtx make_val_draw_ctx(gpu::Device* device) {
     ValDrawCtx ctx;
-    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = VAL_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = VAL_FRAG_SPIRV[..], .entry_point = offscreen::FRAG };
     gpu::ShaderDesc frag = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {
@@ -688,7 +689,7 @@ fn void compute_pipeline_from_vertex_shader_faults() @test {
     gpu::Device device = make_val_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert_shader = vert_sd;
 
     gpu::ComputePipelineDesc desc = { .shader = vert_shader };
@@ -701,9 +702,9 @@ fn void graphics_pipeline_from_swapped_shader_stages_faults() @test {
     gpu::Device device = make_val_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = VAL_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert_shader = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = VAL_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = VAL_FRAG_SPIRV[..], .entry_point = offscreen::FRAG };
     gpu::ShaderDesc frag_shader = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {

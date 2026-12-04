@@ -9,10 +9,10 @@ of rewriting them (exits nonzero on drift); shaders compile in both modes.
 
 Set C3C, GLSLC, or SPIRV_AS to point at specific tool binaries.
 
-The c3sl shaders of examples/getting_started and test/c3sl are compiled
-with c3slc. C3SL_ROOT names the c3sl checkout (the default is the submodule
-lib/c3sl), and C3SLC names the compiler (the default is build/c3slc in that
-checkout). Build c3slc first.
+The c3sl shaders of examples/getting_started, test/c3sl, and test/shaders
+are compiled with c3slc. C3SL_ROOT names the c3sl checkout (the default is
+the submodule lib/c3sl), and C3SLC names the compiler (the default is
+build/c3slc in that checkout). Build c3slc first.
 """
 
 import os
@@ -184,7 +184,7 @@ def gen_tests(tool, check):
 
 
 C3SL_ROOT = Path(os.environ.get("C3SL_ROOT", ROOT / "lib" / "c3sl"))
-C3SL_SHADER_DIRS = ["examples/getting_started/shaders", "test/c3sl/shaders"]
+C3SL_SHADER_DIRS = ["examples/getting_started/shaders", "test/c3sl/shaders", "test/shaders"]
 
 
 def build_c3sl():
@@ -196,7 +196,10 @@ def build_c3sl():
         out_dir.mkdir(exist_ok=True)
         for shader in sorted(source_dir.glob("*.c3sl")):
             subprocess.run(
-                [c3slc, "-o", str(out_dir), "-I", str(library), "-I", str(source_dir), str(shader)],
+                [
+                    c3slc, "-o", str(out_dir), "-I", str(library), "-I", str(ROOT / "gpu"),
+                    "-I", str(source_dir), str(shader),
+                ],
                 check=True,
             )
             print(f"compiled {shader.relative_to(ROOT)} with c3slc")

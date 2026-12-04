@@ -1,0 +1,15 @@
+<* A push block whose second root address does not start at offset 8. gpu.c3l must reject it. *>
+module test_shader::push_header_overlap;
+import c3sl;
+
+struct OverlapPush {
+    GpuPtr{float} vertex_root;
+    uint          extra;
+    GpuPtr{float} fragment_root;
+}
+
+fn float[<4>] vert(OverlapPush push @Push) @Vertex {
+    float[<4>] position = { (float)push.extra, 0.0f, 0.0f, 1.0f };
+    if (push.vertex_root.address == push.fragment_root.address) position.y = 1.0f;
+    return position;
+}

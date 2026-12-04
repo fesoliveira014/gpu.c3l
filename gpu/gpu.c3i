@@ -1,6 +1,7 @@
 module gpu;
 
 import gpu::internal @public;
+import c3sl;
 
 // Public interface for consumers of gpu.c3l.
 
@@ -726,8 +727,9 @@ struct AccelerationStructureInstanceDesc {
 }
 
 // A shader-visible 64-bit GPU address. Distinct from a plain ulong so it can't
-// be confused with sizes, offsets, or handles.
-typedef GpuAddress = ulong;
+// be confused with sizes, offsets, or handles. The c3sl support library
+// declares it, so that a c3sl GpuPtr holds the same type.
+alias GpuAddress = c3sl::GpuAddress;
 
 enum MemoryClass : int {
     CPU_WRITE,

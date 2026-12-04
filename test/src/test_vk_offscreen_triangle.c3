@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -10,11 +11,11 @@ import std::io;
 // both root pointers + the heap from the fragment stage, render-to-mip, and
 // render-pass state machine enforcement.
 
-const char[*] OFFSCREEN_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] OFFSCREEN_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
-const char[*] TINT_FRAG_SPIRV = $embed("shaders/tint.frag.spv");
-const char[*] DYNAMIC_RECT_VERT_SPIRV = $embed("shaders/depth.vert.spv");
-const char[*] DYNAMIC_RECT_FRAG_SPIRV = $embed("shaders/depth.frag.spv");
+const char[*] OFFSCREEN_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] OFFSCREEN_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] TINT_FRAG_SPIRV = tint::FRAG_SPIRV;
+const char[*] DYNAMIC_RECT_VERT_SPIRV = depth::VERT_SPIRV;
+const char[*] DYNAMIC_RECT_FRAG_SPIRV = depth::FRAG_SPIRV;
 
 const uint RT_SIZE = 32;
 const usz RT_BYTES = RT_SIZE * RT_SIZE * 4;
@@ -208,6 +209,7 @@ fn void repeated_render_pass_uses_precreated_attachment() @test {
 fn void offscreen_textured_triangle() @test {
     render_textured_triangle(
         frag_spirv:  OFFSCREEN_FRAG_SPIRV[..],
+        frag_entry:  offscreen::FRAG,
         inline_root: {},
         expected:    { 100, 150, 200 },
     );
@@ -217,12 +219,13 @@ fn void offscreen_tinted_triangle() @test {
     TintRoot tint = { .tint = { 0.5f, 1.0f, 0.5f, 1.0f } };
     render_textured_triangle(
         frag_spirv:  TINT_FRAG_SPIRV[..],
+        frag_entry:  tint::FRAG,
         inline_root: gpu::@inline_root(&tint),
         expected:    { 50, 150, 100 },
     );
 }
 
-fn void render_textured_triangle(char[] frag_spirv, char[] inline_root, char[3] expected) {
+fn void render_textured_triangle(char[] frag_spirv, ZString frag_entry, char[] inline_root, char[3] expected) {
     gpu::Device device = make_offscreen_test_device();
     defer destroy_test_device(&device)!!;
     gpu::TextureHandle target = make_render_target(&device);
@@ -281,9 +284,9 @@ fn void render_textured_triangle(char[] frag_spirv, char[] inline_root, char[3] 
     )!!;
     defer free_owned_span(&device, &readback)!!;
 
-    gpu::ShaderDesc vert_sd = { .spirv = OFFSCREEN_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = OFFSCREEN_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = frag_spirv, .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = frag_spirv, .entry_point = frag_entry };
     gpu::ShaderDesc frag = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {
@@ -465,11 +468,11 @@ fn void dynamic_viewport_scissor_pixels() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc vert_desc = {
-        .spirv = DYNAMIC_RECT_VERT_SPIRV[..], .entry_point = "main",
+        .spirv = DYNAMIC_RECT_VERT_SPIRV[..], .entry_point = depth::VERT,
     };
     gpu::ShaderDesc vert = vert_desc;
     gpu::ShaderDesc frag_desc = {
-        .spirv = DYNAMIC_RECT_FRAG_SPIRV[..], .entry_point = "main",
+        .spirv = DYNAMIC_RECT_FRAG_SPIRV[..], .entry_point = depth::FRAG,
     };
     gpu::ShaderDesc frag = frag_desc;
     gpu::Format[1] pipeline_color_formats = {
@@ -713,11 +716,11 @@ fn void complete_color_state_output_matches_expected() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc vertex_desc = {
         .spirv       = DYNAMIC_RECT_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = depth::VERT,
     };
     gpu::ShaderDesc fragment_desc = {
         .spirv       = DYNAMIC_RECT_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = depth::FRAG,
     };
     gpu::ShaderDesc vertex = vertex_desc;
     gpu::ShaderDesc fragment = fragment_desc;
@@ -981,9 +984,9 @@ fn void graphics_pipeline_with_depth_format_creates() @test {
     gpu::Device device = make_offscreen_test_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc vert_sd = { .spirv = OFFSCREEN_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = OFFSCREEN_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = OFFSCREEN_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = OFFSCREEN_FRAG_SPIRV[..], .entry_point = offscreen::FRAG };
     gpu::ShaderDesc frag = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {

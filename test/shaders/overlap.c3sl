@@ -1,0 +1,13 @@
+module test_shader::overlap;
+import c3sl, std::math, gpu::shader, gpu_bench;
+
+fn float[<4>] frag(GraphicsPush{float[<4>], OverlapFragRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
+    OverlapFragRoot root = push.fragment_root.load();
+    float[<2>] scale = { 1.0000001f, 1.0000001f };
+    float[<2>] bias = { 0.0000001f, 0.0000001f };
+    float[<2>] acc = uv;
+    for (uint i = 0; i < root.iters; i++) {
+        acc = math::fma(acc, scale, bias);
+    }
+    return { acc.x, acc.y, 0.0f, 1.0f };
+}

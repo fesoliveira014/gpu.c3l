@@ -1,0 +1,14 @@
+module test_shader::clip_distance;
+import c3sl, gpu::shader;
+
+struct ClipVaryings {
+    float[<4>] position @Position;
+    float[1]   clip     @ClipDistance;
+    float[<2>] uv       @Location(0);
+}
+
+fn ClipVaryings vert(GraphicsPush{float[<4>], float[<4>]} push @Push, uint vertex_index @VertexIndex) @Vertex {
+    if ((ulong)push.vertex_root.address == 0) return { .position = { 2.0f, 2.0f, 0.0f, 1.0f }, .clip = { 1.0f } };
+    float[<4>] v = push.vertex_root[vertex_index];
+    return { .position = { v.x, v.y, 0.0f, 1.0f }, .clip = { v.x }, .uv = v.zw };
+}

@@ -1,0 +1,13 @@
+module test_shader::depth;
+import c3sl, gpu::shader;
+
+alias DepthPush = GraphicsPush{float[<4>], float[<4>]};
+
+fn float[<4>] vert(DepthPush push @Push, uint vertex_index @VertexIndex) @Vertex {
+    float[<4>] v = push.vertex_root[vertex_index];
+    return { v.x, v.y, v.z, 1.0f };
+}
+
+fn float[<4>] frag(DepthPush push @Push) @Fragment {
+    return push.fragment_root.load();
+}

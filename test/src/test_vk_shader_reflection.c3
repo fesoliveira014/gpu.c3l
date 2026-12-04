@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -33,11 +34,11 @@ const char[*] REFLECT_BAD_RAY_QUERY_TYPE_SPIRV =
     $embed("shaders/bad_ray_query_type.comp.spv");
 const char[*] REFLECT_OVERSIZED_PUSH_SPIRV = $embed("shaders/oversized_push.comp.spv");
 const char[*] REFLECT_INLINE_ROOT_SPIRV = $embed("shaders/root_inline.comp.spv");
-const char[*] REFLECT_TINT_FRAG_SPIRV = $embed("shaders/tint.frag.spv");
+const char[*] REFLECT_TINT_FRAG_SPIRV = tint::FRAG_SPIRV;
 const char[*] REFLECT_PUSH_OVER_CAPACITY_SPIRV = $embed("shaders/push_over_capacity.comp.spv");
-const char[*] REFLECT_PUSH_HEADER_OVERLAP_SPIRV = $embed("shaders/push_header_overlap.vert.spv");
-const char[*] REFLECT_VERTEX_SPIRV      = $embed("shaders/offscreen.vert.spv");
-const char[*] REFLECT_FRAGMENT_SPIRV    = $embed("shaders/offscreen.frag.spv");
+const char[*] REFLECT_PUSH_HEADER_OVERLAP_SPIRV = push_header_overlap::VERT_SPIRV;
+const char[*] REFLECT_VERTEX_SPIRV = offscreen::VERT_SPIRV;
+const char[*] REFLECT_FRAGMENT_SPIRV = offscreen::FRAG_SPIRV;
 const char[*] REFLECT_NO_PUSH_SPIRV     = $embed("shaders/no_push.comp.spv");
 const char[*] REFLECT_SIGNED_SPIRV      = $embed("shaders/root_signed.comp.spv");
 const char[*] REFLECT_U32_SPIRV         = $embed("shaders/root_u32.comp.spv");
@@ -353,10 +354,11 @@ fn void assert_reflected_shader_rejected(
     char[] spirv,
     gpu::internal::ShaderRole role,
     ZString message,
+    ZString entry_point = "main",
 ) {
     gpu::ShaderDesc desc = {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
     };
     vk::VkDeviceState* state =
         gpu::internal::device_slots[device.index].data.state;
@@ -615,12 +617,12 @@ fn void exact_compute_vertex_and_fragment_roots_accepted() @test {
     check_fixture_root_abi(
         spirv:       REFLECT_VERTEX_SPIRV[..],
         role:        gpu::internal::ShaderRole.VERTEX,
-        entry_point: "main",
+        entry_point: offscreen::VERT,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_FRAGMENT_SPIRV[..],
         role:        gpu::internal::ShaderRole.FRAGMENT,
-        entry_point: "main",
+        entry_point: offscreen::FRAG,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_RENAMED_SPIRV[..],
@@ -831,7 +833,7 @@ fn void reflected_stage_mismatch_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_VERTEX_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_VERTEX_SPIRV[..], .entry_point = offscreen::VERT,
     };
     fault stage_fault = @catch(create_reflection_compute_pipeline(&device, &desc));
     assert(stage_fault == gpu::SHADER_INVALID,
@@ -843,10 +845,11 @@ fn void vertex_module_reflected_as_fragment_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     assert_reflected_shader_rejected(
-        device:  &device,
-        spirv:   REFLECT_VERTEX_SPIRV[..],
-        role:    gpu::internal::ShaderRole.FRAGMENT,
-        message: "a vertex module declared as fragment faults SHADER_INVALID",
+        device:      &device,
+        spirv:       REFLECT_VERTEX_SPIRV[..],
+        role:        gpu::internal::ShaderRole.FRAGMENT,
+        message:     "a vertex module declared as fragment faults SHADER_INVALID",
+        entry_point: offscreen::VERT,
     );
 }
 
@@ -855,10 +858,11 @@ fn void fragment_module_reflected_as_vertex_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     assert_reflected_shader_rejected(
-        device:  &device,
-        spirv:   REFLECT_FRAGMENT_SPIRV[..],
-        role:    gpu::internal::ShaderRole.VERTEX,
-        message: "a fragment module declared as vertex faults SHADER_INVALID",
+        device:      &device,
+        spirv:       REFLECT_FRAGMENT_SPIRV[..],
+        role:        gpu::internal::ShaderRole.VERTEX,
+        message:     "a fragment module declared as vertex faults SHADER_INVALID",
+        entry_point: offscreen::FRAG,
     );
 }
 
@@ -900,7 +904,7 @@ fn void shader_contract_rejections_report_exact_context() @test {
 
     gpu::ShaderDesc wrong_role = {
         .spirv = REFLECT_VERTEX_SPIRV[..],
-        .entry_point = "main", .debug_name = "wrong_role_shader",
+        .entry_point = offscreen::VERT, .debug_name = "wrong_role_shader",
     };
     before = capture.calls;
     fault role_fault = @catch(create_reflection_compute_pipeline(&device, &wrong_role));
@@ -1037,7 +1041,7 @@ fn void wrong_pipeline_shader_context_reports_borrowed_input_once() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc vertex_desc = {
         .spirv = REFLECT_VERTEX_SPIRV[..],
-        .entry_point = "main", .debug_name = "vertex_in_compute",
+        .entry_point = offscreen::VERT, .debug_name = "vertex_in_compute",
     };
     gpu::ShaderDesc vertex = vertex_desc;
     gpu::ComputePipelineDesc pipeline_desc = { .shader = vertex };
@@ -1085,7 +1089,7 @@ fn void header_prefixed_push_blocks_accepted() @test {
     check_fixture_root_abi(
         REFLECT_TINT_FRAG_SPIRV[..],
         gpu::internal::ShaderRole.FRAGMENT,
-        "main",
+        tint::FRAG,
     )!!;
     gpu::Device device = make_reflection_test_device();
     defer destroy_test_device(&device)!!;
@@ -1119,7 +1123,7 @@ fn void push_member_inside_header_rejected() @test {
     fault overlap = @catch(check_fixture_root_abi(
         REFLECT_PUSH_HEADER_OVERLAP_SPIRV[..],
         gpu::internal::ShaderRole.VERTEX,
-        "main",
+        push_header_overlap::VERT,
     ));
     assert(overlap == gpu::SHADER_INVALID, "a member between the two graphics roots faults SHADER_INVALID");
     check_fixture_root_abi(

@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu::internal::vk @public;
@@ -9,8 +10,7 @@ import std::io;
 const char[*] MULTISAMPLE_FETCH_SPIRV =
     $embed("shaders/multisample_fetch.comp.spv");
 
-const char[*] SAMPLE_COVERAGE_FRAG_SPIRV =
-    $embed("shaders/sample_coverage.frag.spv");
+const char[*] SAMPLE_COVERAGE_FRAG_SPIRV = sample_coverage::FRAG_SPIRV;
 
 const uint MS_FETCH_PACKED_COLOR = 0;
 const uint MS_FETCH_DEPTH_BITS = 1;
@@ -988,7 +988,7 @@ fn void check_sample_coverage(
     DepthCtx shaders = make_depth_ctx();
     gpu::ShaderDesc coverage_shader = {
         .spirv       = SAMPLE_COVERAGE_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = sample_coverage::FRAG,
     };
     gpu::Format[1] pipeline_color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::GraphicsPipelineDesc pipeline_desc = {

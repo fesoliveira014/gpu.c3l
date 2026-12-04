@@ -1,0 +1,13 @@
+module test_shader::tint;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+struct TintPush {
+    GraphicsPush{float[<4>], FragRoot} header;
+    TintRoot payload;
+}
+
+fn float[<4>] frag(TintPush push @Push, float[<2>] uv @Location(0)) @Fragment {
+    if ((ulong)push.header.fragment_root.address == 0) return { 0.0f, 0.0f, 0.0f, 0.0f };
+    FragRoot root = push.header.fragment_root.load();
+    return shader::sample_2d(root.texture_index, root.sampler_index, uv) * push.payload.tint;
+}

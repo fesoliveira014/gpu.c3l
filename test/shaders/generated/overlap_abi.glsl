@@ -14,9 +14,4 @@ layout(buffer_reference, std430, buffer_reference_align = 8) buffer OverlapCompu
     uint iters;
 };
 
-layout(buffer_reference, std430, buffer_reference_align = 4) buffer OverlapFragRoot {
-    uint iters;
-    uint _pad0;
-};
-
 #endif

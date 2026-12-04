@@ -13,13 +13,13 @@
   "targets": {
     "linux-x64": {
       "link-args": [],
-      // Backend bindings this target depends on.
-      "dependencies": [ "vk", "vma", "spvreflect" ],
+      // Backend bindings and the c3sl support library this target depends on.
+      "dependencies": [ "vk", "vma", "spvreflect", "c3sl" ],
       "linked-libraries": []
     },
     "windows-x64": {
       "link-args": [],
-      "dependencies": [ "vk", "vma", "spvreflect" ],
+      "dependencies": [ "vk", "vma", "spvreflect", "c3sl" ],
       "linked-libraries": []
     }
   }

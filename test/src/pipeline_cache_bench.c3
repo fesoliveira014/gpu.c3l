@@ -1,4 +1,5 @@
 module gpu_bench;
+import test_shader;
 
 import gpu;
 import std::io;
@@ -8,8 +9,8 @@ import std::time;
 // permutation, then measure duplicate singular cache lookup. The raster matrix
 // must remain one format-only graphics pipeline identity.
 
-const char[*] BENCH_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] BENCH_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
+const char[*] BENCH_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] BENCH_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 
 const uint BENCH_RASTER_PERMUTATION_COUNT = 200;
 const uint BENCH_DUPLICATE_COUNT          = 200_000;
@@ -114,11 +115,11 @@ fn int main() {
 
     gpu::ShaderDesc vert_sd = {
         .spirv       = BENCH_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc frag_sd = {
         .spirv       = BENCH_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     gpu::ShaderDesc vert = vert_sd;
     gpu::ShaderDesc frag = frag_sd;
