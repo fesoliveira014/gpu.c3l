@@ -1,8 +1,6 @@
 module test_shader::generated_work;
 import c3sl, gpu, gpu::shader, gpu_test;
 
-<* Writes one generated draw record, one generated indexed draw record, one generated dispatch record, and the
-   record count `root.count_value`. *>
 fn void comp(ComputePush{GeneratedWorkBuildRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
     GeneratedWorkBuildRoot root = push.root.load();
     GpuPtr{GeneratedDrawRecord} draws = { root.draw_records_gpu };

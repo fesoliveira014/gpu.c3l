@@ -1,7 +1,6 @@
 module test_shader::heap_sample;
 import c3sl, gpu, gpu::shader, gpu_test;
 
-<* Samples each texel center of a texture into `root.output_gpu`, one row after the other. *>
 fn void comp(ComputePush{SampleRoot} push @Push, uint[<3>] id @GlobalInvocationId)
     @Compute @LocalSize(gpu_test::HEAP_TILE, gpu_test::HEAP_TILE, 1) {
     SampleRoot root = push.root.load();

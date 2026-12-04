@@ -1,6 +1,5 @@
-// The GLSL twins of the shader-visible records of gpu/gpu.c3i, for GLSL
-// shaders. The schema generator is retired: change both sides together. The
-// path stays for the shaders that include it. c3sl shaders import gpu instead.
+// The shader-visible records of gpu/gpu.c3i for GLSL shaders. Change both
+// sides together; scripts/test_shader_headers.py compares them.
 #ifndef GPU_CORE_SHADER_ABI_GLSL
 #define GPU_CORE_SHADER_ABI_GLSL
 

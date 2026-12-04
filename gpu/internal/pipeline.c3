@@ -219,8 +219,7 @@ fn bool ray_tracing_entry_points_valid(gpu::RayTracingPipelineDesc* desc) @priva
     return true;
 }
 
-<* The workgroup size that an OpExecutionMode LocalSize instruction gives the
-   entry point `entry_point`, or zero when the module has none. Pure. *>
+<* The LocalSize of `entry_point`, or zero when the module has none. Pure. *>
 fn uint[3] spirv_local_size(uint[] words, String entry_point) @private {
     uint entry_id = 0;
     usz index = SPIRV_HEADER_SIZE / uint::size;
@@ -242,8 +241,7 @@ fn uint[3] spirv_local_size(uint[] words, String entry_point) @private {
     return {};
 }
 
-<* The subgroup groups that the module's leading capability instructions
-   name, as VkSubgroupFeatureFlagBits values. Pure. *>
+<* The subgroup groups that the module's capabilities name, as SubgroupOperations bits. Pure. *>
 fn uint spirv_subgroup_operations(uint[] words) @private {
     uint operations = 0;
     usz index = SPIRV_HEADER_SIZE / uint::size;
@@ -278,10 +276,8 @@ fn bool spirv_has_group_operation(uint[] words) @private {
     return false;
 }
 
-<* The memory that the 64-bit integer atomic instructions of a module touch,
-   found from the pointer operand of each instruction. Buffer memory includes
-   physical buffer memory. When the scan cannot find the type of a pointer
-   operand, or the module is malformed, it reports both kinds. Pure. *>
+<* The memory that the 64-bit integer atomic instructions of a module touch. It reports both kinds when
+   the scan cannot find the type of a pointer operand. Pure. *>
 fn Int64AtomicMemory spirv_int64_atomic_memory(uint[] words) @private {
     Int64AtomicMemory unknown = { .buffer = true, .shared = true };
     if (words.len < SPIRV_HEADER_SIZE / uint::size) return unknown;

@@ -11,7 +11,6 @@ const long POLL_MS = 100;
 
 faultdef INVALID_ARGUMENTS;
 
-<* The command line. The paths are relative to the working directory. *>
 struct Options {
     String shader;
     String[3] search_dirs;
@@ -19,7 +18,6 @@ struct Options {
     uint reload_limit;
 }
 
-<* The work of one program run: the device, the memory, and the live pipeline. *>
 struct Scaler {
     gpu::util::DeviceContext context;
     gpu::MappedGpuSpan input;
@@ -58,8 +56,6 @@ fn void? parse_arguments(String[] args, Options* options) {
     }
 }
 
-<* Run the shader of the binding, then watch the shader file. Each time the
-   file changes, compile it, make a new pipeline, and run it again. *>
 fn void? run(Options* options) {
     Scaler scaler = create_scaler()!;
     defer destroy_scaler(&scaler);
@@ -89,8 +85,7 @@ fn void? run(Options* options) {
     }
 }
 
-<* Compile the shader file and replace the pipeline. On any failure the old
-   pipeline stays. *>
+<* On any failure the old pipeline stays. *>
 fn void? reload(Scaler* scaler, Options* options) {
     DString messages;
     messages.tinit();
@@ -163,7 +158,6 @@ fn void destroy_scaler(Scaler* scaler) {
     (void)gpu::util::destroy_device_context(&scaler.context);
 }
 
-<* Run the live pipeline once and print the output values. *>
 fn void? run_and_print(Scaler* scaler, String label) {
     gpu::CommandList commands = gpu::begin_commands(&scaler.context.command_allocator)!;
     defer (void)gpu::discard_commands(&commands);

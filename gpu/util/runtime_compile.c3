@@ -6,11 +6,8 @@ import c3slc;
 
 faultdef ENTRY_POINT_NOT_FOUND, LAYOUT_CHANGED;
 
-<* A c3sl shader file to compile while the program runs. Borrowed for the call.
-   `search_dirs` must name the folders of every module that the file imports,
-   directly or not: the c3sl support library (`c3sl.c3l`), the folder `gpu` of
-   this library for `gpu::shader`, and the shared files of the program.
-   `features` are the feature flags for `$feat`, as `c3slc -D` takes them. *>
+<* Borrowed for the call. `search_dirs` must reach every imported module: `c3sl.c3l`, the `gpu`
+   folder of this library, and the program's shared files. `features` are `c3slc -D` flags. *>
 struct ShaderSource {
     String path;
     String[] search_dirs;
@@ -18,9 +15,7 @@ struct ShaderSource {
     bool debug_lines;
 }
 
-<* Compile a c3sl shader file in memory with the c3sl compiler. The result has
-   one entry for each entry point, with its SPIR-V and its reflection data.
-   Destroy it with c3slc::destroy_compiled_shaders.
+<* Compile a c3sl shader file in memory. Destroy the result with c3slc::destroy_compiled_shaders.
    @param allocator : "Allocator for the result and for the work of the compiler."
    @param [&in] source : "The file, the search directories, and the feature flags."
    @param [&inout] messages : "Receives the compiler diagnostics, as c3slc writes them."
@@ -36,12 +31,9 @@ fn c3slc::CompiledShaders? compile_shader_file(Allocator allocator, ShaderSource
     return c3slc::compile_shaders(allocator, &options, messages);
 }
 
-<* The shader description of the entry point `entry_point` of a run-time
-   compile, for a new pipeline. The description borrows `shaders`: keep them
-   until the pipeline is created. When `built` is not null, it is the
-   <ENTRY>_REFLECTION constant of the binding that the program was built with,
-   and the layout hash of the new entry point must be the same: a different
-   hash means that a shared struct changed, so the program must be built again.
+<* The shader description of one entry point of a run-time compile. It borrows `shaders` until the
+   pipeline is created. A layout hash that differs from `built` means that a shared struct changed and
+   the program must be built again.
    @param [&in] shaders : "A result of compile_shader_file."
    @param entry_point : "The name of the entry point."
    @param built : "The reflection data that the program was built with, or null to skip the layout check."

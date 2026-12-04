@@ -34,8 +34,6 @@
     "../../gpu/internal/vk/internal.c3",
     "vk_stub.c3"
   ],
-  // gpu.c3i takes GpuAddress from the c3sl support library (the submodule
-  // lib/c3sl), a pure C3 library with no native code.
   "dependency-search-paths": [ "../../lib/c3sl/lib" ],
   "dependencies": [ "c3sl" ],
   "output": "build",

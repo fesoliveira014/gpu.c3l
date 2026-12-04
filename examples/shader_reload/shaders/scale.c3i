@@ -3,7 +3,6 @@ import c3sl;
 
 const uint GROUP_SIZE = 64;
 
-<* The root record. The host writes it, and the shader reads it through the push block. *>
 struct ScaleRoot {
     GpuPtr{float} input;
     GpuPtr{float} output;

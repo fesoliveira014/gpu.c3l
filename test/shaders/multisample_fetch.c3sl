@@ -12,8 +12,7 @@ fn uint pack_unorm_4x8(float[<4>] value) {
     return bytes.x | bytes.y << 8 | bytes.z << 16 | bytes.w << 24;
 }
 
-<* Writes each sample of each texel to `root.out_gpu` as one uint, in the form of `root.mode`. The depth modes
-   store the float through a float pointer, so the uint holds its bits. *>
+<* The depth modes store the float through a float pointer, so the uint holds its bits. *>
 fn void comp(ComputePush{MultisampleFetchRoot} push @Push, uint[<3>] id @GlobalInvocationId)
     @Compute @LocalSize(8, 8, 1) {
     MultisampleFetchRoot root = push.root.load();
