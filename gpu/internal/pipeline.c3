@@ -8,6 +8,9 @@ const usz SHADER_ENTRY_POINT_CAP @private          = gpu::MAX_SHADER_ENTRY_POINT
 const uint SPIRV_OPCODE_MASK @private              = 0xFFFF;
 const uint SPIRV_WORD_COUNT_SHIFT @private         = 16;
 const uint SPIRV_OP_CAPABILITY @private            = 17;
+const uint SPIRV_OP_ENTRY_POINT @private           = 15;
+const uint SPIRV_OP_EXECUTION_MODE @private        = 16;
+const uint SPIRV_EXECUTION_MODE_LOCAL_SIZE @private = 17;
 const uint SPIRV_CAPABILITY_CLIP_DISTANCE @private = 32;
 const uint SPIRV_CAPABILITY_SAMPLE_RATE_SHADING @private = 35;
 const uint SPIRV_CAPABILITY_INT64_ATOMICS @private = 12;
@@ -214,6 +217,29 @@ fn bool ray_tracing_entry_points_valid(gpu::RayTracingPipelineDesc* desc) @priva
             && !shader_entry_point_valid(group.intersection_shader.entry_point)) return false;
     }
     return true;
+}
+
+<* The workgroup size that an OpExecutionMode LocalSize instruction gives the
+   entry point `entry_point`, or zero when the module has none. Pure. *>
+fn uint[3] spirv_local_size(uint[] words, String entry_point) @private {
+    uint entry_id = 0;
+    usz index = SPIRV_HEADER_SIZE / uint::size;
+    while (index < words.len) {
+        uint opcode = words[index] & SPIRV_OPCODE_MASK;
+        uint word_count = words[index] >> SPIRV_WORD_COUNT_SHIFT;
+        if (word_count == 0 || index + word_count > words.len) break;
+        if (opcode == SPIRV_OP_ENTRY_POINT && word_count > 3) {
+            String name = (String)((char*)&words[index + 3])[:(usz)(word_count - 3) * uint::size];
+            if (name.len > entry_point.len && name[:entry_point.len] == entry_point && name[entry_point.len] == 0) {
+                entry_id = words[index + 2];
+            }
+        } else if (opcode == SPIRV_OP_EXECUTION_MODE && word_count >= 6 && entry_id != 0
+            && words[index + 1] == entry_id && words[index + 2] == SPIRV_EXECUTION_MODE_LOCAL_SIZE) {
+            return { words[index + 3], words[index + 4], words[index + 5] };
+        }
+        index += word_count;
+    }
+    return {};
 }
 
 <* The subgroup groups that the module's leading capability instructions

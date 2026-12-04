@@ -22,7 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 C3SL_ROOT = Path(os.environ.get("C3SL_ROOT", ROOT / "lib" / "c3sl"))
-C3SL_SHADER_DIRS = ["examples/getting_started/shaders", "test/c3sl/shaders", "test/shaders"]
+C3SL_SHADER_DIRS = [
+    "examples/getting_started/shaders", "examples/shader_reload/shaders", "test/c3sl/shaders", "test/shaders",
+]
 
 
 def build_c3sl():

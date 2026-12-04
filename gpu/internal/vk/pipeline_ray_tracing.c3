@@ -544,6 +544,7 @@ fn gpu::PipelineHandle? vk_create_ray_tracing_pipeline_with_ops(
             state:      state,
             id:         prepared[index].id,
             debug_name: debug_name,
+            reflection: input.reflection,
             out_input:  input,
         );
     }

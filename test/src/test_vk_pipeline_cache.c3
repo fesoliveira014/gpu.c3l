@@ -699,6 +699,7 @@ fn void native_shader_module_borrows_aligned_store_words() @test {
         state:      state,
         id:         shader_id,
         debug_name: null,
+        reflection: null,
         out_input:  &stored_input,
     );
     ShaderModuleCodeCapture capture = {

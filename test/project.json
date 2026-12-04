@@ -230,6 +230,14 @@
         "src/test_generated_scratch.c3",
         "src/test_vk_indirect_draw.c3"
       ]
+    },
+    // The run-time compile of gpu::util: it links the c3sl compiler library
+    // and reads the c3sl shaders of test/shaders from disk.
+    "vk_runtime_compile": {
+      "type": "test",
+      "features": [ "GPU_RUNTIME_COMPILE" ],
+      "dependencies": [ "c3slc" ],
+      "sources": [ "src/test_vk_runtime_compile.c3" ]
     }
   }
 }

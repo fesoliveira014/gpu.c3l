@@ -186,6 +186,7 @@ jobs:
           c3c test vk_unified_layouts --path test --test-show-output
           c3c test vk_wsi --path test --test-show-output
           c3c test vk_optional_generated_work --path test --test-show-output
+          c3c test vk_runtime_compile --path test --test-show-output
           c3c test vk_ray_tracing --path test --test-show-output
           c3c test vk_sparse_texture --path test --test-show-output
           c3c test vk_sparse_bind --path test --test-show-output
@@ -399,6 +400,7 @@ jobs:
           c3c test vk_core --path test --test-show-output
           c3c test vk_wsi --path test --test-show-output
           c3c test vk_optional_generated_work --path test --test-show-output
+          c3c test vk_runtime_compile --path test --test-show-output
           c3c test vk_ray_tracing --path test --test-show-output
 
   release:

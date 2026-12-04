@@ -6,6 +6,7 @@ import gpu @public;
 import gpu::internal::vk @public;
 import spvreflect;
 import vk;
+import c3sl;
 
 // Headless (lavapipe): pipeline-time reflection validation against the
 // heap convention. Fixtures come from test/shaders/ via scripts/build_shaders.py.
@@ -1121,4 +1122,135 @@ fn void push_member_inside_header_rejected() @test {
         gpu::internal::ShaderRole.COMPUTE,
         root_inline::COMP,
     )!!;
+}
+
+struct ReflectionFixture {
+    char[] spirv;
+    gpu::internal::ShaderRole role;
+    ZString entry_point;
+    c3sl::EntryReflection* reflection;
+}
+
+<* The first difference between the reflection data of a fixture and its
+   SPIR-V, or null, as pipeline creation finds it. No device. *>
+fn ZString fixture_reflection_mismatch(ReflectionFixture* fixture, c3sl::EntryReflection* reflection) {
+    ulong[spvreflect::SHADER_MODULE_SIZE / 8] module_storage;
+    spvreflect::ShaderModule* reflect_module = (spvreflect::ShaderModule*)&module_storage;
+    assert(spvreflect::create_shader_module(fixture.spirv.len, fixture.spirv.ptr, reflect_module)
+        == spvreflect::ReflectResult.RESULT_SUCCESS);
+    defer reflect_module.destroy();
+    uint push_block_size;
+    RootAbiMismatch root = vk::root_push_abi_mismatch(
+        reflect_module: reflect_module,
+        entry_point:    fixture.entry_point,
+        role:           fixture.role,
+        block_size_out: &push_block_size,
+    );
+    assert(root == RootAbiMismatch.NONE, "%s has a valid root", fixture.entry_point);
+    uint[] words = mem::talloc_array(uint, fixture.spirv.len / uint::size);
+    mem::copy(words.ptr, fixture.spirv.ptr, fixture.spirv.len);
+    return vk::entry_reflection_mismatch(
+        reflection:      reflection,
+        role:            fixture.role,
+        reflect_module:  reflect_module,
+        entry_point:     fixture.entry_point,
+        push_block_size: push_block_size,
+        words:           words,
+    );
+}
+
+fn void c3sl_reflection_data_matches_the_spirv_of_every_stage() @test {
+    ReflectionFixture[] fixtures = {
+        { root_pointer::COMP_SPIRV[..], COMPUTE, root_pointer::COMP, &root_pointer::COMP_REFLECTION },
+        { root_inline::COMP_SPIRV[..], COMPUTE, root_inline::COMP, &root_inline::COMP_REFLECTION },
+        { no_push::MAIN_SPIRV[..], COMPUTE, no_push::MAIN, &no_push::MAIN_REFLECTION },
+        { heap_write::COMP_SPIRV[..], COMPUTE, heap_write::COMP, &heap_write::COMP_REFLECTION },
+        { heap_dimensions::COMP_SPIRV[..], COMPUTE, heap_dimensions::COMP, &heap_dimensions::COMP_REFLECTION },
+        { heap_sample::COMP_SPIRV[..], COMPUTE, heap_sample::COMP, &heap_sample::COMP_REFLECTION },
+        { heap_cube_sample::COMP_SPIRV[..], COMPUTE, heap_cube_sample::COMP, &heap_cube_sample::COMP_REFLECTION },
+        { heap_volume_write::COMP_SPIRV[..], COMPUTE, heap_volume_write::COMP, &heap_volume_write::COMP_REFLECTION },
+        { multisample_fetch::COMP_SPIRV[..], COMPUTE, multisample_fetch::COMP, &multisample_fetch::COMP_REFLECTION },
+        { ray_query_triangle::COMP_SPIRV[..], COMPUTE, ray_query_triangle::COMP, &ray_query_triangle::COMP_REFLECTION },
+        { optional_features::SHARED_COUNT_SPIRV[..], COMPUTE, optional_features::SHARED_COUNT,
+            &optional_features::SHARED_COUNT_REFLECTION },
+        { write_indices::COMP_SPIRV[..], COMPUTE, write_indices::COMP, &write_indices::COMP_REFLECTION },
+        { offscreen::VERT_SPIRV[..], VERTEX, offscreen::VERT, &offscreen::VERT_REFLECTION },
+        { offscreen::FRAG_SPIRV[..], FRAGMENT, offscreen::FRAG, &offscreen::FRAG_REFLECTION },
+        { tint::FRAG_SPIRV[..], FRAGMENT, tint::FRAG, &tint::FRAG_REFLECTION },
+        { fetch_stencil::FRAG_SPIRV[..], FRAGMENT, fetch_stencil::FRAG, &fetch_stencil::FRAG_REFLECTION },
+        { sample_id::FRAG_SPIRV[..], FRAGMENT, sample_id::FRAG, &sample_id::FRAG_REFLECTION },
+        { meshlet::TASK_SPIRV[..], TASK, meshlet::TASK, &meshlet::TASK_REFLECTION },
+        { meshlet::MESH_SPIRV[..], MESH, meshlet::MESH, &meshlet::MESH_REFLECTION },
+        { ray_stage::RGEN_SPIRV[..], RAY_GENERATION, ray_stage::RGEN, &ray_stage::RGEN_REFLECTION },
+        { ray_stage::RMISS_SPIRV[..], MISS, ray_stage::RMISS, &ray_stage::RMISS_REFLECTION },
+        { ray_stage::RCHIT_SPIRV[..], CLOSEST_HIT, ray_stage::RCHIT, &ray_stage::RCHIT_REFLECTION },
+        { ray_stage::RAHIT_SPIRV[..], ANY_HIT, ray_stage::RAHIT, &ray_stage::RAHIT_REFLECTION },
+        { ray_stage::RINT_SPIRV[..], INTERSECTION, ray_stage::RINT, &ray_stage::RINT_REFLECTION },
+        { ray_stage::RCALL_SPIRV[..], CALLABLE, ray_stage::RCALL, &ray_stage::RCALL_REFLECTION },
+    };
+    foreach (&fixture : fixtures) {
+        ZString mismatch = fixture_reflection_mismatch(fixture, fixture.reflection);
+        assert(mismatch == null, "%s of role %s: %s", fixture.entry_point, fixture.role, mismatch);
+    }
+}
+
+fn void c3sl_reflection_data_that_differs_from_the_spirv_is_found() @test {
+    ReflectionFixture heap = {
+        heap_sample::COMP_SPIRV[..], COMPUTE, heap_sample::COMP, &heap_sample::COMP_REFLECTION,
+    };
+    c3sl::EntryReflection changed = heap_sample::COMP_REFLECTION;
+    changed.stage = 0x1;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("stage"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.local_size[1] += 1;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("workgroup size"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.push_size += 8;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("push block size"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.bindings = changed.bindings[1..];
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("bindings"));
+    c3sl::ReflectedBinding[] retyped = mem::talloc_array(c3sl::ReflectedBinding, changed.bindings.len + 1);
+    retyped[..] = heap_sample::COMP_REFLECTION.bindings[..];
+    retyped[0].descriptor_type = 3;
+    changed.bindings = retyped;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("bindings"));
+}
+
+fn void pipeline_creation_reads_the_reflection_data() @test {
+    ShaderDiagnosticCapture capture;
+    gpu::Device device = make_diagnostic_reflection_test_device(&capture);
+    defer destroy_test_device(&device)!!;
+    gpu::ShaderDesc desc = {
+        .spirv       = heap_sample::COMP_SPIRV[..],
+        .entry_point = heap_sample::COMP,
+        .reflection  = &heap_sample::COMP_REFLECTION,
+    };
+    gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
+    gpu::destroy_pipeline(&device, pipeline)!!;
+
+    c3sl::EntryReflection changed = heap_sample::COMP_REFLECTION;
+    changed.push_size = 16;
+    desc.reflection = &changed;
+    uint before = capture.calls;
+    fault returned = @catch(create_reflection_compute_pipeline(&device, &desc));
+    assert(returned == gpu::SHADER_INVALID, "reflection data that differs from the SPIR-V faults SHADER_INVALID");
+    assert_shader_rejection(
+        capture:       &capture,
+        before:        before,
+        returned:      returned,
+        operation:     "create_compute_pipeline",
+        field:         "ComputePipelineDesc.shader",
+        invariant:     "reflection push block size must match the SPIR-V",
+        resource_kind: gpu::DebugResourceKind.SHADER,
+    );
+
+    vk::VkDeviceState* state = cache_test_state(&device);
+    bool scalar_block_layout = state.caps.scalar_block_layout;
+    state.caps.scalar_block_layout = false;
+    changed = heap_sample::COMP_REFLECTION;
+    changed.needs_scalar_block_layout = true;
+    assert(@catch(create_reflection_compute_pipeline(&device, &desc)) == gpu::UNSUPPORTED_FEATURE,
+        "needs_scalar_block_layout of the reflection data needs DeviceCaps.scalar_block_layout");
+    state.caps.scalar_block_layout = scalar_block_layout;
 }

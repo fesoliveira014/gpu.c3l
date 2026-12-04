@@ -1250,12 +1250,18 @@ const ColorWriteMask COLOR_WRITE_ALL = {
    Set `needs_scalar_block_layout` from the <ENTRY>_NEEDS_SCALAR_BLOCK_LAYOUT
    constant of a c3sl binding: SPIR-V has no capability for the feature.
    Pipeline creation fails with UNSUPPORTED_FEATURE when it is set and
-   DeviceCaps.scalar_block_layout is false. *>
+   DeviceCaps.scalar_block_layout is false. `reflection` is optional and
+   borrowed for the call: the <ENTRY>_REFLECTION constant of a c3sl binding,
+   or the reflection data of a run-time compile. With it, pipeline creation
+   also takes `needs_scalar_block_layout` from it, and fails with
+   SHADER_INVALID when its stage, workgroup size, push block size, or
+   bindings differ from the SPIR-V. *>
 struct ShaderDesc {
     char[]  spirv;
     ZString entry_point;
     ZString debug_name;
     bool    needs_scalar_block_layout;
+    c3sl::EntryReflection* reflection;
 }
 
 <* Depth test/write state; the zero value means depth off. *>
