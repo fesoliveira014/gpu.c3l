@@ -12,7 +12,7 @@ C3 0.8.6, submodules initialized, shader assets built, and the Vulkan and VMA
 setup from [testing](testing.md#toolchain).
 
 ```sh
-python3 scripts/build_shaders.py --check
+python3 scripts/build_shaders.py
 ```
 
 Record with every result:

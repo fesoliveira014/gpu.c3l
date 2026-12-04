@@ -142,9 +142,6 @@ c3c build gpu_shaders --path lib/gpu.c3l/tools/gpu_shaders
 lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders --shader-dir shaders
 ```
 
-The same tool generates matching C3 and GLSL declarations from a schema; see
-[Shader ABI](shader_abi.md#schema-generator).
-
 The C3 side declares the same root struct:
 
 ```c3
@@ -607,7 +604,7 @@ comes back.
   explicit GPU APIs.
 - [Architecture](architecture.md): the ownership, memory, and sync model.
 - [Shader ABI](shader_abi.md): root structs, buffer references, heap
-  indices, and the schema generator.
+  indices, and shared declarations.
 - [Cookbook](cookbook.md): uploads, readback, textures, indirect draws,
   multiple queues, resize.
 - [API reference](api/index.md): every public symbol by domain.

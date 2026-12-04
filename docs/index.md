@@ -15,7 +15,7 @@ and `gpu/util/device_context.c3` are the authority for exact signatures.
    memory, commands, synchronization, threading. Read this before designing
    around the API.
 4. [Shader ABI](shader_abi.md): root pointers, std430 records, heap indices,
-   the schema generator. Read this before writing shaders.
+   shared declarations. Read this before writing shaders.
 5. [Cookbook](cookbook.md): recipes for uploads, readback, depth, indirect
    draws, multiple queues, threads, timestamps, resize, ray tracing.
 6. [Features and limitations](features_and_limitations.md): what is and is

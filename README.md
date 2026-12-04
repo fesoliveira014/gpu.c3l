@@ -23,8 +23,9 @@ management, or a compatibility descriptor path.
 - caller-owned command allocators and completion points; no hidden waits;
 - optional `gpu::util` device context and structured diagnostics, including
   Vulkan validation-layer messages; and
-- `gpu_shaders`: one tool that generates matching C3 and GLSL ABI declarations
-  and compiles shaders.
+- `gpu::shader`, the conventions for c3sl shaders, which read the C3
+  declarations of the program; and `gpu_shaders`, a tool that compiles GLSL
+  shaders.
 
 `TextureIndex`, `SamplerIndex`, `AccelerationStructureIndex`, and `GpuAddress`
 are raw shader values, not ownership tokens. Applications must keep their

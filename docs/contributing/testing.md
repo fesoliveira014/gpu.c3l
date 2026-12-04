@@ -41,7 +41,7 @@ declared dependencies. Build its shader, then build and run it from a checkout
 named `gpu.c3l`:
 
 ```sh
-python3 scripts/build_shaders.py --check
+python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
 ```
@@ -100,20 +100,17 @@ symbol inventory.
 
 ```sh
 c3c test unit --path tools/gpu_shaders
-python3 -B -m unittest scripts.test_build_shaders
-python3 scripts/build_shaders.py --check
-```
-
-After changing a schema or a shader:
-
-```sh
+python3 -B -m unittest scripts.test_shader_headers
 python3 scripts/build_shaders.py
 ```
 
-`build_shaders.py` builds `tools/gpu_shaders`, regenerates the library and
-test ABI outputs, compiles test and getting-started shaders, and assembles
-SPIR-V fixtures. `--check` reports stale ABI outputs instead of rewriting
-them; shaders compile either way. `.spv` outputs are git-ignored.
+`build_shaders.py` compiles the c3sl test and getting-started shaders with
+`c3slc` and assembles the SPIR-V fixtures. `.spv` outputs and the bindings
+that `c3slc` writes are git-ignored. The shader-visible records of
+`gpu/gpu.c3i` and their GLSL twins in
+`include/shaders/generated/shader_abi.glsl` are hand-written;
+`scripts.test_shader_headers` checks that the two sides have the same
+members. `tools/gpu_shaders` only compiles GLSL shaders with `glslc`.
 
 ## Link proof
 
@@ -206,8 +203,8 @@ c3c test unit --path test/cpu
 c3c test shader_abi --path test/cpu
 c3c test unit --path tools/gpu_shaders
 python3 -B -m unittest scripts.test_contract_probe
-python3 -B -m unittest scripts.test_build_shaders
-python3 scripts/build_shaders.py --check
+python3 -B -m unittest scripts.test_shader_headers
+python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
 for target in resource_create_bench upload_throughput_bench command_path_baseline_bench lifecycle_bench pipeline_cache_bench async_overlap_bench; do

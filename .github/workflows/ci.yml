@@ -123,10 +123,10 @@ jobs:
       - name: Shader tool tests
         run: |
           c3c test unit --path tools/gpu_shaders
-          python3 -B -m unittest scripts.test_build_shaders
+          python3 -B -m unittest scripts.test_shader_headers
 
-      - name: ABI check and shader build
-        run: python3 scripts/build_shaders.py --check
+      - name: Shader build
+        run: python3 scripts/build_shaders.py
 
       - name: Run getting-started consumer
         run: |
@@ -302,14 +302,12 @@ jobs:
       - name: Shader tool tests
         run: |
           c3c test unit --path tools/gpu_shaders
-          python -B -m unittest scripts.test_build_shaders
+          python -B -m unittest scripts.test_shader_headers
 
-      - name: ABI check and shader build
+      - name: Shader build
         run: |
-          C3C="$(cygpath -w "$(command -v c3c)")" \
-          GLSLC="$(cygpath -w "$(command -v glslc)")" \
           SPIRV_AS="$(cygpath -w "$(command -v spirv-as)")" \
-          python scripts/build_shaders.py --check
+          python scripts/build_shaders.py
 
       - name: Build benchmark targets
         run: |

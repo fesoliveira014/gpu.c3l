@@ -24,7 +24,8 @@ limits an application must design around.
   and present, and explicit resize recovery.
 - Optional Vulkan validation, structured diagnostics, object naming,
   and leak reporting.
-- A schema generator that emits matching C3 and GLSL std430 declarations.
+- c3sl shaders that read the C3 declarations of the program, and GLSL
+  twins of the library records for GLSL shaders.
 - Opt-in ray queries: triangle and AABB BLAS, TLAS instances, in-place
   updates, device clones, GPU-written build ranges, and a bindless TLAS heap.
 - Opt-in ray-tracing pipelines: all six shader roles, triangle and
@@ -127,7 +128,7 @@ by CPU tests but has not run on hardware that reports the capability.
 - A texture is either sampled or storage within one layout interval, except
   under `DeviceDesc.unified_layouts`.
 - `GraphicsState` has no default. Set a complete state before drawing.
-- The ABI schema's only matrix type is `mat4`; arrays are fixed-length.
+- The only shared matrix type is `Mat4f` (`mat4`); arrays are fixed-length.
 - One BLAS holds only triangles or only AABBs.
 
 ## Capacities

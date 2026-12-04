@@ -240,9 +240,11 @@ faultdef
     // This does not imply device loss.
     BACKEND_ERROR;
 
-// ---- Generated shader ABI ----
+// ---- Shader-visible records ----
 
-// BEGIN GENERATED SHADER ABI - do not edit.
+// Records that shaders and the device read. The checks fix their layout: the
+// C3 layout is the shader layout, and the GLSL twins in
+// include/shaders/generated/shader_abi.glsl must match it.
 struct RootPush {
     GpuAddress root_gpu;
 }
@@ -355,7 +357,6 @@ $assert GeneratedDispatchRecord::size == 24;
 $assert $reflect(GeneratedDispatchRecord.root_gpu).offset == 0;
 $assert $reflect(GeneratedDispatchRecord.arguments).offset == 8;
 $assert $reflect(GeneratedDispatchRecord._pad0).offset == 20;
-// END GENERATED SHADER ABI
 
 // ---- Runtime and devices ----
 
@@ -1528,8 +1529,9 @@ struct GraphicsState {
     ColorState         color;
 }
 
-// Shader-writable indirect argument layouts; GLSL definitions are generated
-// in include/shaders/generated/shader_abi.glsl.
+// Shader-writable indirect argument layouts; their layout checks are with the
+// shader-visible records, and their GLSL twins are in
+// include/shaders/generated/shader_abi.glsl.
 struct DrawIndirectCommand {
     uint vertex_count;
     uint instance_count;
