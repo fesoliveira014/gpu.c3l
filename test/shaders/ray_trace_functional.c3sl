@@ -1,0 +1,59 @@
+module test_shader::ray_trace_functional;
+import c3sl, gpu, gpu::shader, gpu_test, std::atomic;
+
+<* Ray 0 hits the triangle, rays 1 and 2 hit the procedural box, and ray 3 and later miss. Each ray first
+   runs the callable shader, which sets the bit 0x10 in the payload. *>
+fn void rgen(ComputePush{TraceFunctionalRoot} push @Push, uint[<3>] id @LaunchId, uint[<3>] size @LaunchSize)
+    @RayGeneration {
+    TraceFunctionalRoot root = push.root.load();
+    GpuPtr{uint} values = { root.output_gpu };
+    uint ray = id.x;
+    atomic::fetch_add(&values[gpu_test::TRACE_FUNCTIONAL_INVOCATION_COUNT_INDEX], 1u);
+    if (id.x == 0 && id.y == 0 && id.z == 0) {
+        values[gpu_test::TRACE_FUNCTIONAL_LAUNCH_WIDTH_INDEX] = size.x;
+        values[gpu_test::TRACE_FUNCTIONAL_LAUNCH_HEIGHT_INDEX] = size.y;
+        values[gpu_test::TRACE_FUNCTIONAL_LAUNCH_DEPTH_INDEX] = size.z;
+    }
+    float x = ray == 0 ? 0.5f : ray == 1 ? 2.25f : 4.0f;
+    uint callable_value = 0;
+    c3sl::execute_callable(0, &callable_value);
+    uint payload = callable_value;
+    c3sl::trace_ray(
+        tlas:       gpu::shader::acceleration_structure_heap[root.acceleration_structure_index.value - 1],
+        flags:      RayFlags.OPAQUE,
+        cull_mask:  0xff,
+        origin:     { x, 0.25f, -1.0f },
+        t_min:      0.0f,
+        direction:  { 0.0f, 0.0f, 1.0f },
+        t_max:      100.0f,
+        payload:    &payload,
+        sbt_offset: ray == 0 ? 1 : 0,
+        miss_index: ray == 3 ? 1 : 0,
+    );
+    if (ray < gpu_test::TRACE_FUNCTIONAL_RESULT_CAPACITY) values[ray] = payload;
+}
+
+fn void primary_miss(uint* payload @RayPayload) @Miss {
+    *payload = (*payload & 0x10) | 3;
+}
+
+fn void secondary_miss(uint* payload @RayPayload) @Miss {
+    *payload = (*payload & 0x10) | 4;
+}
+
+fn void triangle_hit(uint* payload @RayPayload) @ClosestHit {
+    *payload = (*payload & 0x10) | 1;
+}
+
+fn void procedural_intersection(float[<2>]* attributes @HitAttribute) @Intersection {
+    *attributes = { 0.25f, 0.75f };
+    c3sl::report_hit(1.5f, 0);
+}
+
+fn void procedural_hit(uint* payload @RayPayload, float[<2>] attributes @HitAttribute) @ClosestHit {
+    *payload = (*payload & 0x10) | 2;
+}
+
+fn void rcall(uint* callable_value @CallableData) @Callable {
+    *callable_value = 0x10;
+}

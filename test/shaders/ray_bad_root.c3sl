@@ -1,0 +1,11 @@
+module test_shader::ray_bad_root;
+import c3sl;
+
+struct BadRootPush {
+    uint root_gpu;
+}
+
+<* A push block whose root is 4 bytes, not a GPU address, which the reflection test rejects. *>
+fn void rgen(BadRootPush push @Push) @RayGeneration {
+    if (push.root_gpu == 0) return;
+}

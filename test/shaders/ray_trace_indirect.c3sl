@@ -1,0 +1,28 @@
+module test_shader::ray_trace_indirect;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes the arguments of the indirect trace commands and of the indirect acceleration structure build. *>
+fn void comp(ComputePush{TraceIndirectBuildRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    TraceIndirectBuildRoot root = push.root.load();
+    GpuPtr{TraceRaysIndirectCommand} arguments = { root.arguments_gpu };
+    arguments.store({ .width = 5, .height = 1, .depth = 1 });
+    GpuPtr{TraceRaysIndirectCommand2} arguments2 = { root.arguments2_gpu };
+    arguments2.store({
+        .ray_generation_record_address = root.ray_generation_record_address,
+        .ray_generation_record_size    = root.ray_generation_record_size,
+        .miss_table_address            = root.miss_table_address,
+        .miss_table_size               = root.miss_table_size,
+        .miss_table_stride             = root.miss_table_stride,
+        .hit_table_address             = root.hit_table_address,
+        .hit_table_size                = root.hit_table_size,
+        .hit_table_stride              = root.hit_table_stride,
+        .callable_table_address        = root.callable_table_address,
+        .callable_table_size           = root.callable_table_size,
+        .callable_table_stride         = root.callable_table_stride,
+        .width                         = 4,
+        .height                        = 1,
+        .depth                         = 1,
+    });
+    GpuPtr{AccelerationStructureIndirectBuildRange} range = { root.acceleration_structure_range_gpu };
+    range.store({ .primitive_count = 1, .primitive_offset = 64 });
+}

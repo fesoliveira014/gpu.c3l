@@ -6,21 +6,7 @@ import gpu::internal::vk @public;
 import vk;
 import std::core::mem;
 import std::thread;
-
-const char[*] RT_PIPELINE_RGEN_SPIRV =
-    $embed("shaders/ray_stage.rgen.spv");
-const char[*] RT_PIPELINE_MISS_SPIRV =
-    $embed("shaders/ray_stage.rmiss.spv");
-const char[*] RT_PIPELINE_CLOSEST_HIT_SPIRV =
-    $embed("shaders/ray_stage.rchit.spv");
-const char[*] RT_PIPELINE_ALT_CLOSEST_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_triangle.rchit.spv");
-const char[*] RT_PIPELINE_ANY_HIT_SPIRV =
-    $embed("shaders/ray_stage.rahit.spv");
-const char[*] RT_PIPELINE_INTERSECTION_SPIRV =
-    $embed("shaders/ray_stage.rint.spv");
-const char[*] RT_PIPELINE_CALLABLE_SPIRV =
-    $embed("shaders/ray_stage.rcall.spv");
+import test_shader;
 
 struct RayTracingPipelineCreateCapture {
     vk::PipelineLayout expected_layout;
@@ -216,16 +202,16 @@ fn vk::DeviceSize capture_ray_tracing_group_stack_size(
     return capture.result;
 }
 
-fn gpu::ShaderDesc ray_tracing_test_shader(char[] spirv) {
+fn gpu::ShaderDesc ray_tracing_test_shader(char[] spirv, ZString entry_point = "main") {
     return {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
     };
 }
 
 fn void ray_tracing_hit_key_starts_after_ray_generation_and_miss() @test {
     gpu::ShaderDesc closest_hit =
-        ray_tracing_test_shader(RT_PIPELINE_CLOSEST_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RCHIT_SPIRV[..], ray_stage::RCHIT);
     gpu::RayTracingHitGroupDesc[1] groups = {{
         .kind               = gpu::RayTracingHitGroupKind.TRIANGLES,
         .closest_hit_shader = &closest_hit,
@@ -248,20 +234,20 @@ fn void ray_tracing_hit_key_starts_after_ray_generation_and_miss() @test {
 
 fn void ray_tracing_descriptor_normalizes_depth_ranges_and_stage_count() @test {
     gpu::ShaderDesc[2] ray_generation = {
-        ray_tracing_test_shader(RT_PIPELINE_RGEN_SPIRV[..]),
-        ray_tracing_test_shader(RT_PIPELINE_RGEN_SPIRV[..]),
+        ray_tracing_test_shader(ray_stage::RGEN_SPIRV[..], ray_stage::RGEN),
+        ray_tracing_test_shader(ray_stage::RGEN_SPIRV[..], ray_stage::RGEN),
     };
     gpu::ShaderDesc[1] miss = {
-        ray_tracing_test_shader(RT_PIPELINE_MISS_SPIRV[..]),
+        ray_tracing_test_shader(ray_stage::RMISS_SPIRV[..], ray_stage::RMISS),
     };
     gpu::ShaderDesc closest_hit =
-        ray_tracing_test_shader(RT_PIPELINE_CLOSEST_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RCHIT_SPIRV[..], ray_stage::RCHIT);
     gpu::ShaderDesc any_hit =
-        ray_tracing_test_shader(RT_PIPELINE_ANY_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RAHIT_SPIRV[..], ray_stage::RAHIT);
     gpu::ShaderDesc intersection =
-        ray_tracing_test_shader(RT_PIPELINE_INTERSECTION_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RINT_SPIRV[..], ray_stage::RINT);
     gpu::ShaderDesc[1] callable = {
-        ray_tracing_test_shader(RT_PIPELINE_CALLABLE_SPIRV[..]),
+        ray_tracing_test_shader(ray_stage::RCALL_SPIRV[..], ray_stage::RCALL),
     };
     gpu::RayTracingHitGroupDesc[3] hit_groups = {
         { .kind = gpu::RayTracingHitGroupKind.TRIANGLES },
@@ -313,7 +299,7 @@ fn void ray_tracing_descriptor_normalizes_depth_ranges_and_stage_count() @test {
 
 fn void ray_tracing_descriptor_rejects_unsupported_device() @test {
     gpu::ShaderDesc ray_generation =
-        ray_tracing_test_shader(RT_PIPELINE_RGEN_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RGEN_SPIRV[..], ray_stage::RGEN);
     gpu::RayTracingPipelineDesc desc = {
         .ray_generation_shaders = (&ray_generation)[:1],
     };
@@ -353,17 +339,17 @@ fn void ray_tracing_creation_lowers_groups_and_aliases_exact_cache_key() @test {
     };
 
     gpu::ShaderDesc ray_generation =
-        ray_tracing_test_shader(RT_PIPELINE_RGEN_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RGEN_SPIRV[..], ray_stage::RGEN);
     gpu::ShaderDesc miss =
-        ray_tracing_test_shader(RT_PIPELINE_MISS_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RMISS_SPIRV[..], ray_stage::RMISS);
     gpu::ShaderDesc closest_hit =
-        ray_tracing_test_shader(RT_PIPELINE_CLOSEST_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RCHIT_SPIRV[..], ray_stage::RCHIT);
     gpu::ShaderDesc any_hit =
-        ray_tracing_test_shader(RT_PIPELINE_ANY_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RAHIT_SPIRV[..], ray_stage::RAHIT);
     gpu::ShaderDesc intersection =
-        ray_tracing_test_shader(RT_PIPELINE_INTERSECTION_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RINT_SPIRV[..], ray_stage::RINT);
     gpu::ShaderDesc callable =
-        ray_tracing_test_shader(RT_PIPELINE_CALLABLE_SPIRV[..]);
+        ray_tracing_test_shader(ray_stage::RCALL_SPIRV[..], ray_stage::RCALL);
     gpu::RayTracingHitGroupDesc[2] hit_groups = {
         {
             .kind               = gpu::RayTracingHitGroupKind.TRIANGLES,
@@ -426,7 +412,7 @@ fn void ray_tracing_creation_lowers_groups_and_aliases_exact_cache_key() @test {
     desc.dynamic_stack_size = false;
     capture.expected_dynamic_stack_size = false;
     gpu::ShaderDesc alternate_closest_hit =
-        ray_tracing_test_shader(RT_PIPELINE_ALT_CLOSEST_HIT_SPIRV[..]);
+        ray_tracing_test_shader(ray_trace_functional::TRIANGLE_HIT_SPIRV[..], ray_trace_functional::TRIANGLE_HIT);
     hit_groups[0].closest_hit_shader = &alternate_closest_hit;
     gpu::PipelineHandle distinct_hit_pipeline =
         vk::vk_create_ray_tracing_pipeline_with_ops(

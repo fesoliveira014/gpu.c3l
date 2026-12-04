@@ -56,29 +56,6 @@ const char[*] REFLECT_GRAPHICS_SIZE_8_SPIRV =
 const char[*] REFLECT_GRAPHICS_SECOND_OFFSET_4_SPIRV =
     $embed("shaders/graphics_second_offset_4.vert.spv");
 const char[*] REFLECT_RENAMED_SPIRV     = $embed("shaders/root_renamed.comp.spv");
-const char[*] REFLECT_RAYGEN_SPIRV      = $embed("shaders/ray_stage.rgen.spv");
-const char[*] REFLECT_MISS_SPIRV        = $embed("shaders/ray_stage.rmiss.spv");
-const char[*] REFLECT_CLOSEST_HIT_SPIRV = $embed("shaders/ray_stage.rchit.spv");
-const char[*] REFLECT_ANY_HIT_SPIRV     = $embed("shaders/ray_stage.rahit.spv");
-const char[*] REFLECT_INTERSECTION_SPIRV =
-    $embed("shaders/ray_stage.rint.spv");
-const char[*] REFLECT_CALLABLE_SPIRV    = $embed("shaders/ray_stage.rcall.spv");
-const char[*] REFLECT_RAY_BAD_ROOT_SPIRV =
-    $embed("shaders/ray_bad_root.rgen.spv");
-const char[*] REFLECT_FUNCTIONAL_RAYGEN_SPIRV =
-    $embed("shaders/ray_trace_functional.rgen.spv");
-const char[*] REFLECT_FUNCTIONAL_PRIMARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_primary.rmiss.spv");
-const char[*] REFLECT_FUNCTIONAL_SECONDARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_secondary.rmiss.spv");
-const char[*] REFLECT_FUNCTIONAL_TRIANGLE_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_triangle.rchit.spv");
-const char[*] REFLECT_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rint.spv");
-const char[*] REFLECT_FUNCTIONAL_PROCEDURAL_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rchit.spv");
-const char[*] REFLECT_FUNCTIONAL_CALLABLE_SPIRV =
-    $embed("shaders/ray_trace_functional.rcall.spv");
 
 
 struct ShaderDiagnosticCapture {
@@ -630,6 +607,7 @@ fn void exact_compute_vertex_and_fragment_roots_accepted() @test {
 
 fn void assert_ray_tracing_stage_fixture(
     char[]                    fixture,
+    ZString                   entry_point,
     gpu::internal::ShaderRole role,
     vk::ShaderStageFlagBits   native_stage,
 ) {
@@ -642,7 +620,7 @@ fn void assert_ray_tracing_stage_fixture(
         reflect_module,
     ) == spvreflect::ReflectResult.RESULT_SUCCESS);
     defer reflect_module.destroy();
-    spvreflect::EntryPoint* entry = reflect_module.get_entry_point("main");
+    spvreflect::EntryPoint* entry = reflect_module.get_entry_point(entry_point);
     assert(entry != null);
     gpu::internal::ShaderRole reflected_role =
         vk::shader_role_from_spv(entry.stage())!!;
@@ -650,17 +628,20 @@ fn void assert_ray_tracing_stage_fixture(
         vk::shader_role_to_vk(role)!!;
     assert(reflected_role == role);
     assert(reflected_native_stage == native_stage);
-    vk::check_root_push_abi(reflect_module, "main", role)!!;
+    vk::check_root_push_abi(reflect_module, entry_point, role)!!;
 }
 
 fn void all_ray_tracing_stages_reflect_their_exact_roles_and_root() @test {
     char[][] fixtures = {
-        REFLECT_RAYGEN_SPIRV[..],
-        REFLECT_MISS_SPIRV[..],
-        REFLECT_CLOSEST_HIT_SPIRV[..],
-        REFLECT_ANY_HIT_SPIRV[..],
-        REFLECT_INTERSECTION_SPIRV[..],
-        REFLECT_CALLABLE_SPIRV[..],
+        ray_stage::RGEN_SPIRV[..],
+        ray_stage::RMISS_SPIRV[..],
+        ray_stage::RCHIT_SPIRV[..],
+        ray_stage::RAHIT_SPIRV[..],
+        ray_stage::RINT_SPIRV[..],
+        ray_stage::RCALL_SPIRV[..],
+    };
+    ZString[] entry_points = {
+        ray_stage::RGEN, ray_stage::RMISS, ray_stage::RCHIT, ray_stage::RAHIT, ray_stage::RINT, ray_stage::RCALL,
     };
     gpu::internal::ShaderRole[] roles = {
         gpu::internal::ShaderRole.RAY_GENERATION,
@@ -682,6 +663,7 @@ fn void all_ray_tracing_stages_reflect_their_exact_roles_and_root() @test {
     foreach (index, fixture : fixtures) {
         assert_ray_tracing_stage_fixture(
             fixture:      fixture,
+            entry_point:  entry_points[index],
             role:         roles[index],
             native_stage: native_stages[index],
         );
@@ -693,34 +675,44 @@ fn void ray_tracing_stage_mismatch_and_root_mismatch_are_rejected() @test {
     defer destroy_test_device(&device)!!;
     assert_reflected_shader_rejected(
         device:      &device,
-        spirv:       REFLECT_RAYGEN_SPIRV[..],
+        spirv:       ray_stage::RGEN_SPIRV[..],
         role:        gpu::internal::ShaderRole.COMPUTE,
         message:     "ray generation cannot satisfy a compute field",
     );
     assert(@catch(check_fixture_root_abi(
-        spirv:       REFLECT_RAY_BAD_ROOT_SPIRV[..],
+        spirv:       ray_bad_root::RGEN_SPIRV[..],
         role:        gpu::internal::ShaderRole.RAY_GENERATION,
-        entry_point: "main",
+        entry_point: ray_bad_root::RGEN,
     )) == gpu::SHADER_INVALID);
 }
 
 fn void ray_tracing_binding_five_requires_only_shared_acceleration_structures() @test {
-    check_fixture_heap_convention(REFLECT_RAYGEN_SPIRV[..], true)!!;
+    check_fixture_heap_convention(ray_stage::RGEN_SPIRV[..], true, ray_stage::RGEN)!!;
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_RAYGEN_SPIRV[..],
+        ray_stage::RGEN_SPIRV[..],
         false,
+        ray_stage::RGEN,
     )) == gpu::UNSUPPORTED_FEATURE);
 }
 
 fn void functional_ray_tracing_fixtures_pin_roles_root_heap_and_entry() @test {
     char[][] fixtures = {
-        REFLECT_FUNCTIONAL_RAYGEN_SPIRV[..],
-        REFLECT_FUNCTIONAL_PRIMARY_MISS_SPIRV[..],
-        REFLECT_FUNCTIONAL_SECONDARY_MISS_SPIRV[..],
-        REFLECT_FUNCTIONAL_TRIANGLE_HIT_SPIRV[..],
-        REFLECT_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV[..],
-        REFLECT_FUNCTIONAL_PROCEDURAL_HIT_SPIRV[..],
-        REFLECT_FUNCTIONAL_CALLABLE_SPIRV[..],
+        ray_trace_functional::RGEN_SPIRV[..],
+        ray_trace_functional::PRIMARY_MISS_SPIRV[..],
+        ray_trace_functional::SECONDARY_MISS_SPIRV[..],
+        ray_trace_functional::TRIANGLE_HIT_SPIRV[..],
+        ray_trace_functional::PROCEDURAL_INTERSECTION_SPIRV[..],
+        ray_trace_functional::PROCEDURAL_HIT_SPIRV[..],
+        ray_trace_functional::RCALL_SPIRV[..],
+    };
+    ZString[] entry_points = {
+        ray_trace_functional::RGEN,
+        ray_trace_functional::PRIMARY_MISS,
+        ray_trace_functional::SECONDARY_MISS,
+        ray_trace_functional::TRIANGLE_HIT,
+        ray_trace_functional::PROCEDURAL_INTERSECTION,
+        ray_trace_functional::PROCEDURAL_HIT,
+        ray_trace_functional::RCALL,
     };
     gpu::internal::ShaderRole[] roles = {
         gpu::internal::ShaderRole.RAY_GENERATION,
@@ -744,10 +736,11 @@ fn void functional_ray_tracing_fixtures_pin_roles_root_heap_and_entry() @test {
     foreach (index, fixture : fixtures) {
         assert_ray_tracing_stage_fixture(
             fixture:      fixture,
+            entry_point:  entry_points[index],
             role:         roles[index],
             native_stage: stages[index],
         );
-        check_fixture_heap_convention(fixture, true)!!;
+        check_fixture_heap_convention(fixture, true, entry_points[index])!!;
         assert(@catch(check_fixture_root_abi(
             spirv:       fixture,
             role:        roles[index],
