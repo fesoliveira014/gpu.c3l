@@ -1,5 +1,5 @@
 module test_shader::clip_distance;
-import c3sl, gpu::shader;
+import c3sl, gpu;
 
 struct ClipVaryings {
     float[<4>] position @Position;

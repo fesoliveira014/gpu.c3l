@@ -273,7 +273,7 @@ gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &desc)!;
 
 The search directories name the folders of every module that the shader
 imports: the program's shared files, the `gpu` folder of this library for
-`gpu::shader`, and the c3sl support library. On a compile error,
+`gpu` and `gpu::shader`, and the c3sl support library. On a compile error,
 `compile_shader_file` returns the fault of the compiler, and `messages` holds
 its diagnostics. The shader description borrows `shaders`, and carries the
 reflection data of the new entry point.

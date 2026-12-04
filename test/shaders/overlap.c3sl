@@ -1,8 +1,6 @@
 module test_shader::overlap;
-import c3sl, std::math, gpu::shader, gpu_bench;
+import c3sl, std::math, gpu, gpu_bench;
 
-<* Runs `root.iters` fused multiply-adds for each of `root.elem_count` floats and writes them to
-   `root.data_gpu`. *>
 fn void comp(ComputePush{OverlapComputeRoot} push @Push, uint[<3>] id @GlobalInvocationId)
     @Compute @LocalSize(gpu_bench::OVERLAP_WORKGROUP, 1, 1) {
     OverlapComputeRoot root = push.root.load();

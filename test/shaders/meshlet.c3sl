@@ -1,5 +1,5 @@
 module test_shader::meshlet;
-import c3sl, gpu::shader;
+import c3sl, gpu;
 
 struct MeshletVertex {
     float[<4>] position @Position;
@@ -23,7 +23,6 @@ fn void mesh(
     triangles[0] = { 0, 1, 2 };
 }
 
-<* Starts one mesh work group. *>
 fn void task() @Task @LocalSize(1, 1, 1) {
     c3sl::emit_mesh_tasks(1, 1, 1);
 }

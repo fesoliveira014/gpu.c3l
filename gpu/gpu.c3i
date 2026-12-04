@@ -7,10 +7,8 @@ import c3sl;
 
 // ---- Handles, shared values, and faults ----
 
-// Shared vector and matrix types, the types of the c3sl support library:
-// plain SIMD vectors, aligned to their element in structs. A file that also
-// imports c3sl names them with a module prefix, because C3 reports two
-// aliases with one name as ambiguous.
+// A file that also imports c3sl names these with a module prefix: C3 reports
+// two aliases with one name as ambiguous.
 alias Vec2f = c3sl::Vec2f;
 alias Vec4f = c3sl::Vec4f;
 alias Vec4u = c3sl::Vec4u;
@@ -242,9 +240,7 @@ faultdef
 
 // ---- Shader-visible records ----
 
-// Records that shaders and the device read. The checks fix their layout: the
-// C3 layout is the shader layout, and the GLSL twins in
-// include/shaders/generated/shader_abi.glsl must match it.
+// The GLSL forms in include/shaders/generated/shader_abi.glsl must match.
 struct RootPush {
     GpuAddress root_gpu;
 }
@@ -258,6 +254,23 @@ struct GraphicsRootPush {
 $assert GraphicsRootPush::size == 16;
 $assert $reflect(GraphicsRootPush.vertex_root_gpu).offset == 0;
 $assert $reflect(GraphicsRootPush.fragment_root_gpu).offset == 8;
+
+<* RootPush as a c3sl shader reads it, with a typed root pointer. *>
+struct ComputePush <Root> {
+    GpuPtr{Root} root;
+}
+$assert ComputePush{char}::size == RootPush::size;
+$assert $reflect(ComputePush{char}.root).offset == $reflect(RootPush.root_gpu).offset;
+
+<* GraphicsRootPush as a c3sl shader reads it. A mesh or task shader gets its root in `vertex_root`. *>
+struct GraphicsPush <VertexRoot, FragmentRoot> {
+    GpuPtr{VertexRoot}   vertex_root;
+    GpuPtr{FragmentRoot} fragment_root;
+}
+$assert GraphicsPush{char, char}::size == GraphicsRootPush::size;
+$assert $reflect(GraphicsPush{char, char}.vertex_root).offset == $reflect(GraphicsRootPush.vertex_root_gpu).offset;
+$assert $reflect(GraphicsPush{char, char}.fragment_root).offset
+    == $reflect(GraphicsRootPush.fragment_root_gpu).offset;
 
 struct AccelerationStructureInstance {
     Vec4f      transform_row_0;
@@ -441,9 +454,7 @@ struct MeshShaderCaps {
     uint  max_mesh_output_primitives;
 }
 
-<* Subgroup operation groups, with the bit values of VkSubgroupFeatureFlagBits.
-   The <ENTRY>_SUBGROUP_OPERATIONS constant of a c3sl binding has the same
-   values. *>
+<* The bit values of the <ENTRY>_SUBGROUP_OPERATIONS constant of a c3sl binding. *>
 bitstruct SubgroupOperations : uint {
     bool basic            : 0;
     bool vote             : 1;
@@ -470,10 +481,8 @@ bitstruct ShaderStages : uint {
     bool callable       : 13;
 }
 
-<* Subgroup support of the device. Pipeline creation fails with
-   UNSUPPORTED_FEATURE when the SPIR-V declares the capability of a group
-   that is not in `operations`, or has a subgroup operation and its stage is
-   not in `stages`. *>
+<* Pipeline creation fails with UNSUPPORTED_FEATURE for a subgroup group or
+   stage that is missing here. *>
 struct SubgroupCaps {
     uint               size;
     SubgroupOperations operations;
@@ -1247,15 +1256,11 @@ const ColorWriteMask COLOR_WRITE_ALL = {
 <* Borrowed SPIR-V input for one pipeline stage. A null entry point selects
    `main`; a name is 1 to `MAX_SHADER_ENTRY_POINT_BYTES` bytes long. The
    enclosing field determines the role. Storage is call-scoped.
-   Set `needs_scalar_block_layout` from the <ENTRY>_NEEDS_SCALAR_BLOCK_LAYOUT
-   constant of a c3sl binding: SPIR-V has no capability for the feature.
-   Pipeline creation fails with UNSUPPORTED_FEATURE when it is set and
-   DeviceCaps.scalar_block_layout is false. `reflection` is optional and
-   borrowed for the call: the <ENTRY>_REFLECTION constant of a c3sl binding,
-   or the reflection data of a run-time compile. With it, pipeline creation
-   also takes `needs_scalar_block_layout` from it, and fails with
-   SHADER_INVALID when its stage, workgroup size, push block size, or
-   bindings differ from the SPIR-V. *>
+   `needs_scalar_block_layout` needs DeviceCaps.scalar_block_layout, or
+   pipeline creation fails with UNSUPPORTED_FEATURE. `reflection` is optional
+   and borrowed: a c3sl <ENTRY>_REFLECTION constant or a run-time compile
+   result. Pipeline creation fails with SHADER_INVALID when it differs from
+   the SPIR-V. *>
 struct ShaderDesc {
     char[]  spirv;
     ZString entry_point;
@@ -1535,9 +1540,7 @@ struct GraphicsState {
     ColorState         color;
 }
 
-// Shader-writable indirect argument layouts; their layout checks are with the
-// shader-visible records, and their GLSL twins are in
-// include/shaders/generated/shader_abi.glsl.
+// Shader-writable indirect argument layouts.
 struct DrawIndirectCommand {
     uint vertex_count;
     uint instance_count;

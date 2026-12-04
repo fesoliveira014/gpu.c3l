@@ -1,7 +1,6 @@
 module test_shader::fragment_discard;
-import c3sl, gpu::shader, gpu_test;
+import c3sl, gpu, gpu_test;
 
-<* Ends each fragment left of `root.min_x` with `c3sl::discard()`, and writes `root.color` elsewhere. *>
 fn float[<4>] frag(GraphicsPush{float[<4>], DiscardRoot} push @Push, float[<4>] coord @Position) @Fragment {
     DiscardRoot root = push.fragment_root.load();
     if (coord.x < root.min_x) c3sl::discard();

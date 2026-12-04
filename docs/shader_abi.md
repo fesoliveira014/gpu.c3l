@@ -55,6 +55,11 @@ gpu::cmd_draw(
 )!;
 ```
 
+A c3sl shader takes `ComputePush{Root}` or
+`GraphicsPush{VertexRoot, FragmentRoot}` from `gpu` as its push parameter.
+They have the layout of `RootPush` and `GraphicsRootPush`, with a typed
+pointer to each root.
+
 Zero is a valid root. The library never dereferences it. A shader that
 receives zero must branch before reading through it.
 
@@ -268,9 +273,7 @@ A c3sl shader imports `gpu::shader`
 the same helper functions, with C3 names: `sample_2d`, `sample_2d_implicit`,
 `sample_3d`, `sample_cube`, `sample_shadow_2d`, `fetch_uint`,
 `load_storage`, `store_storage`, and their `_3d` forms. The helpers take a
-`TextureIndex` and a `SamplerIndex`. The module also declares the push
-headers as generic structs: `ComputePush{Root}` and
-`GraphicsPush{VertexRoot, FragmentRoot}`.
+`TextureIndex` and a `SamplerIndex`.
 
 ```c3
 fn float[<4>] frag(GraphicsPush{float[<4>], FragRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
@@ -280,10 +283,7 @@ fn float[<4>] frag(GraphicsPush{float[<4>], FragRoot} push @Push, float[<2>] uv 
 ```
 
 `GpuAddress` comes from the c3sl support library, so a `GpuPtr` in a shared
-struct and a `GpuAddress` from the host are the same type. The graphics test
-shaders in `test/shaders/*.c3sl` replace their GLSL forms. Their shared root
-structs are in `test/shaders/*.c3i`, and the tests take the SPIR-V and the
-entry point names from the bindings that `c3slc` writes.
+struct and a `GpuAddress` from the host are the same type.
 
 ### Multisample textures
 
@@ -400,11 +400,11 @@ struct TileRoot {
 }
 ```
 
-The shader imports the shared module and the `gpu::shader` conventions:
+The shader imports the shared module:
 
 ```c3
 module my_app::tile;
-import c3sl, gpu, gpu::shader, my_app;
+import c3sl, gpu, my_app;
 
 fn void comp(ComputePush{TileRoot} push @Push, uint[<3>] id @GlobalInvocationId)
     @Compute @LocalSize(my_app::TILE, 1, 1) {
@@ -429,19 +429,7 @@ gpu::ShaderDesc shader = {
 These examples pass `c3slc` and `spirv-val --target-env vulkan1.3`, and the
 shared file, the binding, and the program compile with `c3c` 0.8.6.
 
-Each form of the retired `.abi` schema has a C3 form:
-
-| `.abi` form | C3 form |
-|---|---|
-| `const uint TILE = 64;` | `const uint TILE = 64;` |
-| `type MaterialIndex : uint;` | `typedef MaterialIndex = uint;` |
-| `struct` | `struct` |
-| `root` | `struct`; the shader reads it through a `GpuPtr`, such as the `root` member of `ComputePush{Root}` |
-| `push` | `ComputePush{Root}` or `GraphicsPush{VertexRoot, FragmentRoot}` of `gpu::shader` |
-| `push compute`, `push graphics` | A shader struct with the header and then the payload, such as `struct InlineRootPush { ComputePush{uint} header; InlineRoot payload; }`. The payload starts at the header end when its alignment is at most 8 ([inline payload](#inline-payload)). |
-| `extern struct` | The records of `gpu.c3i`, such as `DrawIndirectCommand`, through `import gpu` |
-
-The field types are `uint`, `int`, `float`, `ulong` (`u64`), `float[<2>]`
+The field types are `uint`, `int`, `float`, `ulong`, `float[<2>]`
 (`vec2`), `float[<4>]` (`vec4`), `Matrix4f` (`mat4`), `GpuAddress` or
 `GpuPtr{Type}`, `TextureIndex`, `SamplerIndex`,
 `AccelerationStructureIndex`, a struct, and a fixed array of these. A file
