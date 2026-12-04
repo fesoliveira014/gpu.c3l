@@ -55,6 +55,7 @@ fn void? run() {
     gpu::ShaderDesc shader_desc = {
         .spirv       = doubler_pass::COMPUTE_SPIRV[..],
         .entry_point = doubler_pass::COMPUTE,
+        .reflection  = &doubler_pass::COMPUTE_REFLECTION,
     };
 
     gpu::ComputePipelineDesc pipe_desc = { .shader = shader_desc };

@@ -37,10 +37,11 @@ export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
 
 The getting-started program under `examples/getting_started` is the canonical
 consumer. It imports only `gpu` and resolves the shipped bundle plus its
-declared dependencies. Build its shader, then build and run it from a checkout
-named `gpu.c3l`:
+declared dependencies. Build `c3slc` and its shader, then build and run it
+from a checkout named `gpu.c3l`:
 
 ```sh
+c3c build c3slc --path lib/c3sl
 python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
@@ -57,10 +58,11 @@ python3 scripts/package_release.py --version 0.0.0-dev --output-dir dist
 ```
 
 CI packs the artifact, unzips it into a throwaway consumer as `lib/gpu.c3l`
-beside copies of the `vk`, `vma` and `spvreflect` submodules, builds
-`gpu_shaders` from the unzipped tool, compiles the getting-started shader with
-it, and builds and runs the program from `project.release.json` without
-touching the repository checkout. Pull requests and manual runs upload the
+beside copies of the `vk`, `vma`, `spvreflect`, and `c3sl` submodules,
+builds `gpu_shaders` from the unzipped tool and `c3slc` from the copy of
+c3sl, compiles the getting-started shader with `c3slc`, and builds and runs
+the program from `project.release.json` without touching the repository
+checkout. Pull requests and manual runs upload the
 artifact without publishing; a `v*` tag publishes it with `SHA256SUMS`.
 
 CPU targets under `test/cpu` compile the public module against a stub backend
@@ -101,6 +103,7 @@ symbol inventory.
 ```sh
 c3c test unit --path tools/gpu_shaders
 python3 -B -m unittest scripts.test_shader_headers
+c3c build c3slc --path lib/c3sl
 python3 scripts/build_shaders.py
 ```
 
@@ -185,7 +188,7 @@ setup and then the same steps:
 ```text
 consumer and surface compilation
 CPU unit and shader ABI tests
-generator tests and ABI drift check
+c3slc build and shader tool tests
 shader build
 benchmark builds
 smoke link and run, import-table check
@@ -206,6 +209,7 @@ c3c test shader_abi --path test/cpu
 c3c test unit --path tools/gpu_shaders
 python3 -B -m unittest scripts.test_contract_probe
 python3 -B -m unittest scripts.test_shader_headers
+c3c build c3slc --path lib/c3sl
 python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
