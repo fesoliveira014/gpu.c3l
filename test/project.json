@@ -19,7 +19,7 @@
     // The shared types of the c3sl test shaders and
     // the bindings that c3slc writes (scripts/build_shaders.py).
     "shaders/offscreen.c3i", "shaders/depth.c3i", "shaders/row_sample.c3i",
-    "shaders/overlap.c3i", "shaders/generated/**"
+    "shaders/overlap.c3i", "shaders/root_matrix.c3i", "shaders/generated/**"
   ],
   "output": "build",
   "targets": {

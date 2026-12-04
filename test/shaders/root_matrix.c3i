@@ -1,0 +1,13 @@
+module gpu_test;
+import gpu, std::math;
+
+const uint MATRIX_ROOT_WORKGROUP = 64;
+
+struct MatrixRoot {
+    GpuAddress output_gpu;
+    uint       count;
+    uint       _pad0;
+    Matrix4f   transform;
+    Vec4f[4]   planes;
+    uint[8]    ids;
+}

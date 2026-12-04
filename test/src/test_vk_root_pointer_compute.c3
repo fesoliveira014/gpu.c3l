@@ -3,12 +3,13 @@ module gpu_test;
 import gpu::internal @public;
 import gpu;
 import gpu::internal::vk @public;
+import std::math, test_shader;
 
 const char[*] ROOT_POINTER_SPIRV = $embed("shaders/root_pointer.comp.spv");
 const char[*] ROOT_REFERENCE_SPIRV = $embed("shaders/root_ref.comp.spv");
 const char[*] ROOT_SIGNED_SPIRV = $embed("shaders/root_signed.comp.spv");
 const char[*] ROOT_INLINE_SPIRV = $embed("shaders/root_inline.comp.spv");
-const char[*] ROOT_MATRIX_ARRAY_SPIRV = $embed("shaders/root_matrix_array.comp.spv");
+const char[*] ROOT_MATRIX_ARRAY_SPIRV = root_matrix_array::COMP_SPIRV;
 const uint MATRIX_ROOT_COUNT = 16;
 
 struct DirectReferenceRoot {
@@ -146,9 +147,9 @@ fn void root_pointer_compute_readback() @test {
     }
 }
 
-fn Vec4f transform_column_major(Mat4f* m, Vec4f v) {
+fn Vec4f transform_column_major(Matrix4f* m, Vec4f v) {
     Vec4f result;
-    for (uint c = 0; c < 4; c++) result += (*m)[c] * v[c];
+    for (uint c = 0; c < 4; c++) result += m.column(c) * v[c];
     return result;
 }
 
@@ -180,13 +181,13 @@ fn void matrix_and_array_root_round_trips() @test {
     *root = {
         .output_gpu = test_span_address(&device, output.span),
         .count      = MATRIX_ROOT_COUNT,
-        .transform  = { { 1, 2, 3, 4 }, { 5, 6, 7, 8 }, { 9, 10, 11, 12 }, { 13, 14, 15, 16 } },
+        .transform  = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
     };
     for (uint k = 0; k < 4; k++) root.planes[k] = { (float)k + 1, (float)k + 2, (float)k + 3, 1 };
     for (uint k = 0; k < 8; k++) root.ids[k] = 10 * k;
     gpu::flush_mapped_span(&device, root_owned.span)!!;
 
-    gpu::ShaderDesc shader = { .spirv = ROOT_MATRIX_ARRAY_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc shader = { .spirv = ROOT_MATRIX_ARRAY_SPIRV[..], .entry_point = root_matrix_array::COMP };
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };
     gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &pipeline_desc)!!;
     defer gpu::destroy_pipeline(&device, pipeline)!!;
