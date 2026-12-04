@@ -1,4 +1,4 @@
-module gpu::util @if($feat(GPU_RUNTIME_COMPILE));
+module gpu::util @feat(GPU_RUNTIME_COMPILE);
 
 import gpu;
 import c3sl;
