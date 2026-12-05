@@ -576,7 +576,7 @@ fn void compute_pipelines_dedup_and_share_layouts() @test {
         "compute pipelines use the device singleton layout");
 }
 
-fn void push_pointer_alignment_finds_the_first_misaligned_pointer() @test {
+fn void push_pointer_alignment_merges_stages_and_checks_each_pointer() @test {
     c3sl::EntryReflection vertex = { .push_pointers = { { .offset = 0, .alignment = 16 } } };
     c3sl::EntryReflection fragment = {
         .push_pointers = { { .offset = 0, .alignment = 4 }, { .offset = 8, .alignment = 8 } },
