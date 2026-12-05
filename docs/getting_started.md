@@ -50,9 +50,9 @@ and the `vk`, `vma` and `spvreflect` artifacts from their releases (the
 `linux-x64` or `windows-x64` build of each), and put them in `lib/`. To use
 the `gpu_shaders` tool for GLSL, unzip the `gpu` artifact into `lib/gpu.c3l/`.
 
-c3sl has no release artifact yet. Clone it at the commit that the `c3sl`
-component of `BUNDLE.json` in the `gpu` artifact records, then build
-`c3slc`:
+c3sl has no release artifact. Its releases are git tags, such as `v0.1.0`.
+Clone it at the commit that the `c3sl` component of `BUNDLE.json` in the
+`gpu` artifact records, then build `c3slc`:
 
 ```sh
 git clone https://github.com/fesoliveira014/c3sl lib/c3sl
