@@ -277,12 +277,22 @@ fn void unified_textures_initialize_at_submit() @test {
     gpu::SubmitDesc second_submit = { .command_lists = second_lists[..], .completion_waits = waits[..] };
     gpu::CompletionPoint second_done = gpu::submit(compute, &second_submit)!!;
     assert(state.pending_inits.count() == 0, "the submit drained the pending list");
+    // Only a retirement pass releases the pin, and submit runs none here, so the pin is certain now.
+    gpu::internal::vk::TextureSlot* slot = state.textures.find(texture);
+    assert(slot != null && slot.internal_references.load(AtomicOrdering.RELAXED) > 0,
+        "the pending initialization pins the texture");
     gpu::destroy_texture_view(&device, view);
-    assert(@catch(gpu::destroy_texture(&device, texture)) == gpu::RESOURCE_IN_USE,
-        "the pending initialization retains the texture until it retires");
+    // A fast driver can finish the work before this call; destroy then retires it and releases the pin.
+    fault destroyed = @catch(gpu::destroy_texture(&device, texture));
+    if (destroyed) {
+        assert(destroyed == gpu::RESOURCE_IN_USE, "the pending initialization retains the texture until it retires");
+        gpu::wait_completion(second_done)!!;
+        gpu::destroy_texture(&device, texture)!!;
+    } else {
+        assert(gpu::poll_completion(second_done)!!, "the texture is released only after its initialization retires");
+    }
     gpu::wait_completion(second_done)!!;
     gpu::wait_completion(first_done)!!;
-    gpu::destroy_texture(&device, texture)!!;
     texture = {};
     assert(validation.errors == 0, "a texture created between submits is initialized by its first submit");
 }
