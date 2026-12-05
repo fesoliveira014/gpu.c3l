@@ -15,7 +15,7 @@ fn gpu::Device? create_test_device(
     gpu::DeviceDesc* device_desc = null,
 ) {
     gpu::DeviceDesc effective = device_desc == null ? (gpu::DeviceDesc){} : *device_desc;
-    $if $feature(UNIFIED_LAYOUTS):
+    $if $feat(UNIFIED_LAYOUTS):
         effective.unified_layouts = true;
     $endif
     gpu::Runtime runtime = gpu::create_runtime(desc)!;
