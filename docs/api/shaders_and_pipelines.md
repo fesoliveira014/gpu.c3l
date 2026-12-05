@@ -52,7 +52,9 @@ A c3sl binding also gives `<ENTRY>_REFLECTION`, the reflection data of the
 entry point. Pass its address in `ShaderDesc.reflection`; the field is
 optional. Pipeline creation then takes `needs_scalar_block_layout` from it,
 and returns `SHADER_INVALID` when its stage, workgroup size, push block size,
-or bindings differ from the SPIR-V:
+or bindings differ from the SPIR-V. The pipeline also keeps the alignment of
+each GPU pointer in the push block, and safe builds check each pushed address
+against it (see [compute commands](commands_and_rendering.md#compute)):
 
 ```c3
 gpu::ShaderDesc shader = {

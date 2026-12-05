@@ -529,6 +529,8 @@ fn gpu::PipelineHandle? create_graphics_pipeline_from_modules(
     )!;
     defer destroy_pipeline_shader_module(state, &fragment_shader);
     uint inline_root_offset = gpu::GraphicsRootPush::size;
+    PushPointerAlignment pointer_alignment = vertex_shader.pointer_alignment;
+    pointer_alignment.merge(&fragment_shader.pointer_alignment);
     @pool() {
         vk::PipelineShaderStageCreateInfo[2] stages;
         stages[0] = vk::pipeline_shader_stage_create_info()
@@ -577,6 +579,7 @@ fn gpu::PipelineHandle? create_graphics_pipeline_from_modules(
                 .layout          = state.graphics_layout,
                 .push_block_size = max(vertex_shader.push_block_size, fragment_shader.push_block_size),
                 .inline_root_offset = inline_root_offset,
+                .push_pointer_alignment = pointer_alignment,
             },
         )) {
             transfer_prepared_shader(prepared_vertex_shader);
@@ -883,6 +886,7 @@ fn gpu::PipelineHandle? create_mesh_pipeline_from_modules(
             .mesh_task_stage = has_task,
             .push_block_size = push_block_size,
             .inline_root_offset = gpu::GraphicsRootPush::size,
+            .push_pointer_alignment = merged_pointer_alignment(modules[:module_count]),
         },
     )) {
         foreach (&identity : prepared) transfer_prepared_shader(identity);

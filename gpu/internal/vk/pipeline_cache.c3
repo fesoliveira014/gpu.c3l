@@ -75,6 +75,7 @@ struct PipelineCacheEntry {
     bool                           mesh_task_stage;
     uint                           push_block_size;
     uint                           inline_root_offset;
+    PushPointerAlignment           push_pointer_alignment;
     uint                           refcount;
     uint                           next_free;
     uint                           next_in_bucket;

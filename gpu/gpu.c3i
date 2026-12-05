@@ -1260,7 +1260,8 @@ const ColorWriteMask COLOR_WRITE_ALL = {
    pipeline creation fails with UNSUPPORTED_FEATURE. `reflection` is optional
    and borrowed: a c3sl <ENTRY>_REFLECTION constant or a run-time compile
    result. Pipeline creation fails with SHADER_INVALID when it differs from
-   the SPIR-V. *>
+   the SPIR-V. With it, safe builds also check that each GPU pointer in a
+   pushed block is a multiple of its reflected alignment. *>
 struct ShaderDesc {
     char[]  spirv;
     ZString entry_point;

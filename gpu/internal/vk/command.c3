@@ -1888,6 +1888,7 @@ fn BoundPipeline? lower_bound_pipeline(
         .cache_entry               = slot.entry,
         .kind                      = (PipelineKind)entry.key.kind,
         .inline_root_offset        = entry.inline_root_offset,
+        .push_pointer_alignment    = entry.push_pointer_alignment,
     };
 }
 
@@ -2007,6 +2008,7 @@ fn void push_root_block(
     vk::ShaderStageFlags stages,
     void* header,
     uint header_size,
+    PushPointerAlignment* pointer_alignment,
 ) {
     char[gpu::ROOT_PUSH_CAPACITY] block;
     mem::copy(&block[0], header, header_size);
@@ -2026,6 +2028,18 @@ fn void push_root_block(
         inline_offset,
         inline_root.len
     );
+    $if env::COMPILER_SAFE_MODE:
+        foreach (pointer : pointer_alignment.pointers[:pointer_alignment.count]) {
+            assert(
+                push_pointer_aligned(pointer, block[:size]),
+                "the GPU pointer at push block offset %s must be a multiple of %s, the alignment of its pointee "
+                "type in the c3sl reflection data: 0x%x",
+                pointer.offset,
+                pointer.alignment,
+                pushed_address(block[:size], pointer.offset)
+            );
+        }
+    $endif
     vk::cmd_push_constants(
         command_buffer: command_buffer,
         layout:         layout,
@@ -2050,6 +2064,7 @@ fn void push_compute_root(
         stages:         (vk::ShaderStageFlags)vk::ShaderStageFlagBits.COMPUTE_BIT,
         header:         &push,
         header_size:    gpu::RootPush::size,
+        pointer_alignment: &pipeline.push_pointer_alignment,
     );
 }
 

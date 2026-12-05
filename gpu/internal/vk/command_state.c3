@@ -17,6 +17,7 @@ struct BoundPipeline {
     uint                              cache_entry;
     PipelineKind                      kind;
     uint                              inline_root_offset;
+    PushPointerAlignment              push_pointer_alignment;
 }
 
 struct NativePipelineBinding {
