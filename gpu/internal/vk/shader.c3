@@ -64,6 +64,7 @@ struct PipelineShaderModule {
     char[gpu::internal::SHADER_ENTRY_POINT_CAP] entry_point;
     uint push_block_size;
     uint inline_root_offset;
+    PushPointerAlignment pointer_alignment;
 }
 
 struct ShaderModuleCreateOps @private {
@@ -1085,6 +1086,7 @@ fn PipelineShaderModule? create_pipeline_shader_module_with_ops(
                 invariant:      mismatch,
             )~;
         }
+        shader.pointer_alignment.add(code.reflection);
     }
     check_optional_capabilities(
         state:          state,

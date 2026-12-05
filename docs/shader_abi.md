@@ -192,8 +192,15 @@ gpu::GpuSpan sample_root = roots.subspan(SAMPLE_ROOT_OFFSET, SampleRoot::size);
 
 A c3sl root has no std430 padding, so it can be smaller than its GLSL form,
 and roots that were aligned back to back can lose their alignment. With a
-misaligned root, the shader reads wrong values, and no call reports an
-error.
+misaligned root, the shader can read wrong values.
+
+When a pipeline has c3sl reflection data (`ShaderDesc.reflection`), safe
+builds check the address of each pointer in the push block against
+`EntryReflection.push_pointers` and panic on a misaligned one (see
+[compute commands](api/commands_and_rendering.md#compute)). A shader without
+reflection data, such as a GLSL shader, is not checked. Neither is a record
+that a shader reaches through a pointer stored in GPU memory: place it at a
+multiple of `Type::alignment` yourself.
 
 ## Data behind the root
 

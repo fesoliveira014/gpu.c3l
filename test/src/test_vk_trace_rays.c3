@@ -62,10 +62,12 @@ fn void capture_trace_root(
     gpu::GpuAddress root,
     char[] inline_root,
     uint inline_offset,
+    PushPointerAlignment* pointer_alignment,
 ) {
     (void)command_buffer;
     (void)inline_root;
     (void)inline_offset;
+    (void)pointer_alignment;
     TraceRaysCapture* capture = (TraceRaysCapture*)raw_capture;
     capture.pushes++;
     capture.matched = capture.matched

@@ -254,6 +254,7 @@ fn gpu::PipelineHandle? create_compute_pipeline_from_module(
             .generated_dispatch_layout = state.generated_dispatch_layout,
             .push_block_size           = shader.push_block_size,
             .inline_root_offset        = shader.inline_root_offset,
+            .push_pointer_alignment    = shader.pointer_alignment,
         },
     )) {
         transfer_prepared_shader(prepared_shader);

@@ -1888,6 +1888,7 @@ fn BoundPipeline? lower_bound_pipeline(
         .cache_entry               = slot.entry,
         .kind                      = (PipelineKind)entry.key.kind,
         .inline_root_offset        = entry.inline_root_offset,
+        .push_pointer_alignment    = entry.push_pointer_alignment,
     };
 }
 
@@ -2007,6 +2008,7 @@ fn void push_root_block(
     vk::ShaderStageFlags stages,
     void* header,
     uint header_size,
+    PushPointerAlignment* pointer_alignment,
 ) {
     char[gpu::ROOT_PUSH_CAPACITY] block;
     mem::copy(&block[0], header, header_size);
@@ -2026,6 +2028,21 @@ fn void push_root_block(
         inline_offset,
         inline_root.len
     );
+    $if env::COMPILER_SAFE_MODE:
+        sz misaligned = pointer_alignment.first_misaligned(block[:size]);
+        if (misaligned >= 0) {
+            char[8] bytes = block[misaligned:8];
+            ulong needed = 1ul << pointer_alignment.log2[(usz)misaligned / PUSH_POINTER_SIZE];
+            assert(
+                misaligned < 0,
+                "each GPU pointer in the push block must be a multiple of the alignment of its pointee type (c3sl "
+                "EntryReflection.push_pointers): offset %s holds 0x%x, which is not a multiple of %s",
+                misaligned,
+                bitcast(bytes, ulong),
+                needed
+            );
+        }
+    $endif
     vk::cmd_push_constants(
         command_buffer: command_buffer,
         layout:         layout,
@@ -2050,6 +2067,7 @@ fn void push_compute_root(
         stages:         (vk::ShaderStageFlags)vk::ShaderStageFlagBits.COMPUTE_BIT,
         header:         &push,
         header_size:    gpu::RootPush::size,
+        pointer_alignment: &pipeline.push_pointer_alignment,
     );
 }
 

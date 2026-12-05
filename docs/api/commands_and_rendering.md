@@ -163,6 +163,16 @@ caller-owned span made visible with a barrier to `.indirect`.
 `INLINE_ROOT_CAPACITY`, and it must fit `ROOT_PUSH_CAPACITY` after the bound
 pipeline's header. These are contracts: a violation panics in safe builds.
 
+When the bound pipeline was created with c3sl reflection data
+(`ShaderDesc.reflection`), each GPU pointer in the pushed block, in the root
+header or in the inline payload, must be a multiple of the alignment that
+`EntryReflection.push_pointers` gives for it: the alignment of the type that it
+points to. The zero address passes. This is a contract for every direct and
+indirect dispatch, draw, mesh draw, and trace: a violation panics in safe
+builds, and the message names the offset, the address, and the alignment.
+Generated work is not checked, because the GPU writes its push blocks. See
+[shader ABI](../shader_abi.md#root-records).
+
 ## Render passes
 
 ```c3

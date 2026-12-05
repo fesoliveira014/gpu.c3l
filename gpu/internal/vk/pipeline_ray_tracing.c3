@@ -467,6 +467,7 @@ fn gpu::PipelineHandle? create_ray_tracing_pipeline_from_prepared(
             .ray_tracing_shader_ids = shader_ids,
             .push_block_size        = max_push_block_size(modules),
             .inline_root_offset     = inline_root_offset,
+            .push_pointer_alignment = merged_pointer_alignment(modules),
         },
     )) {
         foreach (&identity : prepared) transfer_prepared_shader(identity);

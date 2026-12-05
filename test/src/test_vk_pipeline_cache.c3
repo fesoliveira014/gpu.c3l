@@ -5,6 +5,7 @@ import gpu::internal @public;
 import gpu @public;
 import gpu::internal::vk @public;
 import vk;
+import c3sl;
 import std::core::mem;
 import std::core::mem::allocators;
 import std::atomic;
@@ -573,6 +574,64 @@ fn void compute_pipelines_dedup_and_share_layouts() @test {
         "all compute pipelines share one layout");
     assert(first_layout == state.compute_layout,
         "compute pipelines use the device singleton layout");
+}
+
+fn void push_pointer_alignment_finds_the_first_misaligned_pointer() @test {
+    c3sl::EntryReflection vertex = { .push_pointers = { { .offset = 0, .alignment = 16 } } };
+    c3sl::EntryReflection fragment = {
+        .push_pointers = { { .offset = 0, .alignment = 4 }, { .offset = 8, .alignment = 8 } },
+    };
+    vk::PushPointerAlignment alignment;
+    alignment.add(&vertex);
+    vk::PushPointerAlignment other;
+    other.add(&fragment);
+    alignment.merge(&other);
+    assert(alignment.log2[0] == 4 && alignment.log2[1] == 3 && alignment.log2[2] == 0);
+    ulong[3] block = { 0x1000, 0x2008, 0x3 };
+    char[] bytes = ((char*)&block)[:24];
+    assert(alignment.first_misaligned(bytes) == -1, "a slot without a pointer is not checked");
+    block[0] = 0x1008;
+    assert(alignment.first_misaligned(bytes) == 0, "the larger alignment of two stages applies");
+    block[0] = 0;
+    block[1] = 0x2004;
+    assert(alignment.first_misaligned(bytes) == 8);
+    assert(alignment.first_misaligned(bytes[:8]) == -1, "a pointer past the pushed bytes is not checked");
+}
+
+fn void compute_pipeline_keeps_the_reflected_push_pointer_alignment() @test {
+    gpu::Device device = make_cache_test_device();
+    defer destroy_test_device(&device)!!;
+    vk::VkDeviceState* state = cache_test_state(&device);
+
+    char[] reflected_storage = mem::new_array(char, CACHE_COMP_SPIRV.len);
+    defer mem::free(reflected_storage.ptr);
+    reflected_storage[..] = CACHE_COMP_SPIRV[..];
+    gpu::ComputePipelineDesc reflected_desc = {
+        .shader = {
+            .spirv       = reflected_storage,
+            .entry_point = root_pointer::COMP,
+            .reflection  = &root_pointer::COMP_REFLECTION,
+        },
+    };
+    gpu::PipelineHandle reflected = gpu::create_compute_pipeline(&device, &reflected_desc)!!;
+    defer gpu::destroy_pipeline(&device, reflected)!!;
+    uint reflected_entry = state.pipelines.slots[reflected.index].value.entry;
+    vk::PushPointerAlignment* kept = &state.pipeline_cache.entries[reflected_entry].push_pointer_alignment;
+    assert(kept.log2[0] == 3, "the root pointer needs 8-byte alignment: %s", kept.log2[0]);
+    assert(kept.log2[1] == 0);
+
+    char[] plain_storage = mem::new_array(char, CACHE_ALT_COMP_SPIRV.len);
+    defer mem::free(plain_storage.ptr);
+    plain_storage[..] = CACHE_ALT_COMP_SPIRV[..];
+    gpu::ComputePipelineDesc plain_desc = {
+        .shader = { .spirv = plain_storage, .entry_point = heap_write::COMP },
+    };
+    gpu::PipelineHandle plain = gpu::create_compute_pipeline(&device, &plain_desc)!!;
+    defer gpu::destroy_pipeline(&device, plain)!!;
+    uint plain_entry = state.pipelines.slots[plain.index].value.entry;
+    foreach (bits : state.pipeline_cache.entries[plain_entry].push_pointer_alignment.log2) {
+        assert(bits == 0, "a shader without reflection data adds no alignment");
+    }
 }
 
 fn void caller_shader_storage_is_call_scoped_and_deduplicates() @test {

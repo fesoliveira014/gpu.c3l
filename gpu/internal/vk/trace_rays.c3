@@ -11,6 +11,7 @@ alias TraceRaysPushRootFn @private = fn void (
     gpu::GpuAddress root,
     char[] inline_root,
     uint inline_offset,
+    PushPointerAlignment* pointer_alignment,
 );
 
 alias TraceRaysEmitFn @private = fn void (
@@ -228,6 +229,7 @@ fn void push_trace_root_real(
     gpu::GpuAddress root,
     char[] inline_root,
     uint inline_offset,
+    PushPointerAlignment* pointer_alignment,
 ) {
     (void)user_data;
     gpu::RootPush push = { .root_gpu = root };
@@ -239,6 +241,7 @@ fn void push_trace_root_real(
         stages:         ray_tracing_shader_stage_flags(),
         header:         &push,
         header_size:    gpu::RootPush::size,
+        pointer_alignment: pointer_alignment,
     );
 }
 
@@ -379,6 +382,7 @@ fn void record_trace_rays_with_ops(
         root:           trace.state.root,
         inline_root:    record.inline_root,
         inline_offset:  trace.state.pipeline.inline_root_offset,
+        pointer_alignment: &trace.state.pipeline.push_pointer_alignment,
     );
     ops.trace(
         user_data:      ops.user_data,
@@ -405,6 +409,7 @@ fn void record_trace_rays_indirect_with_ops(
         root:           trace.state.root,
         inline_root:    record.inline_root,
         inline_offset:  trace.state.pipeline.inline_root_offset,
+        pointer_alignment: &trace.state.pipeline.push_pointer_alignment,
     );
     ops.trace_indirect(
         user_data:       ops.user_data,
@@ -429,6 +434,7 @@ fn void record_trace_rays_indirect2_with_ops(
         root:           trace.root,
         inline_root:    record.inline_root,
         inline_offset:  trace.pipeline.inline_root_offset,
+        pointer_alignment: &trace.pipeline.push_pointer_alignment,
     );
     ops.trace_indirect2(
         ops.user_data,

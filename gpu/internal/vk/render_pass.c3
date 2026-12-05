@@ -632,6 +632,7 @@ fn void push_graphics_roots(
         stages:         (vk::ShaderStageFlags)push_stages,
         header:         &push,
         header_size:    GRAPHICS_ROOT_PUSH_SIZE,
+        pointer_alignment: &pipeline.push_pointer_alignment,
     );
 }
 
