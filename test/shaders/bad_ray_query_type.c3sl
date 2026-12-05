@@ -1,0 +1,10 @@
+module test_shader::bad_ray_query_type;
+import c3sl, gpu, gpu::shader;
+
+Image2d{float}[] bad_heap @Binding(0, 5);
+
+<* Storage images at binding 5 of set 0, where the heap reflection test needs acceleration structures. *>
+fn void comp(ComputePush{uint} push @Push) @Compute @LocalSize(1, 1, 1) {
+    if ((ulong)push.root.address == 0) return;
+    push.root[0] = (uint)bad_heap[0].load({ 0, 0 }).x;
+}

@@ -197,6 +197,7 @@ fn gpu::PipelineHandle? create_compute_pipeline_from_module(
         state:      state,
         id:         prepared_shader.id,
         debug_name: desc.shader.debug_name,
+        reflection: desc.shader.reflection,
         out_input:  &code,
     );
     PipelineShaderModule shader = create_pipeline_shader_module_with_ops(

@@ -1,0 +1,38 @@
+module test_shader::multisample_fetch;
+import std::math, c3sl, gpu, gpu::shader, gpu_test;
+
+const uint MODE_PACKED_COLOR = 0;
+const uint MODE_DEPTH_BITS = 1;
+const uint MODE_UNSIGNED = 2;
+const uint MODE_SINGLE_SAMPLE_DEPTH_BITS = 3;
+
+<* Each component as `round(saturate(c) * 255)` in one byte, `x` in the low byte, as GLSL `packUnorm4x8`. *>
+fn uint pack_unorm_4x8(float[<4>] value) {
+    uint[<4>] bytes = (uint[<4>])math::round(c3sl::saturate(value) * 255.0f);
+    return bytes.x | bytes.y << 8 | bytes.z << 16 | bytes.w << 24;
+}
+
+<* The depth modes store the float through a float pointer, so the uint holds its bits. *>
+fn void comp(ComputePush{MultisampleFetchRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(8, 8, 1) {
+    MultisampleFetchRoot root = push.root.load();
+    uint[<2>] texel = id.xy;
+    if (texel.x >= root.width || texel.y >= root.height) return;
+    int[<2>] coord = (int[<2>])texel;
+    GpuPtr{uint} values = { root.out_gpu };
+    GpuPtr{float} depth_bits = { root.out_gpu };
+    uint base = (texel.y * root.width + texel.x) * root.samples;
+    for (uint sample_index = 0; sample_index < root.samples; sample_index++) {
+        uint index = base + sample_index;
+        switch (root.mode) {
+            case MODE_PACKED_COLOR:
+                values[index] = pack_unorm_4x8(shader::fetch_ms(root.texture_index, coord, (int)sample_index));
+            case MODE_DEPTH_BITS:
+                depth_bits[index] = shader::fetch_ms(root.texture_index, coord, (int)sample_index).x;
+            case MODE_UNSIGNED:
+                values[index] = shader::fetch_ms_uint(root.texture_index, coord, (int)sample_index);
+            default:
+                depth_bits[index] = shader::fetch(root.texture_index, coord, 0).x;
+        }
+    }
+}

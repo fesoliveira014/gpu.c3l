@@ -2,12 +2,12 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import vk;
 import std::io;
 
-const char[*] GENERATED_SCRATCH_SPIRV =
-    $embed("shaders/root_pointer.comp.spv");
+const char[*] GENERATED_SCRATCH_SPIRV = root_pointer::COMP_SPIRV;
 
 struct ZeroGeneratedExecutionCapture {
     uint              calls;
@@ -57,7 +57,7 @@ fn void generated_scratch_reservation_is_driver_compatible_and_bounded() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = GENERATED_SCRATCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -196,7 +196,7 @@ fn void generated_scratch_replacement_capacity_and_allocator_isolation() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = GENERATED_SCRATCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -365,7 +365,7 @@ fn void zero_size_generated_scratch_still_requires_reservation() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = GENERATED_SCRATCH_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = { .shader = shader };

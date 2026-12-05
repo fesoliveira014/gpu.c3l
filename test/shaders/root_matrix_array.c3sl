@@ -1,0 +1,13 @@
+module test_shader::root_matrix_array;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn void comp(ComputePush{MatrixRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_test::MATRIX_ROOT_WORKGROUP, 1, 1) {
+    MatrixRoot root = push.root.load();
+    uint i = id.x;
+    if (i >= root.count) return;
+    float[<4>] v = root.transform * root.planes[i % 4];
+    v.w += (float)root.ids[i % 8];
+    GpuPtr{float[<4>]} output = { root.output_gpu };
+    output[i] = v;
+}

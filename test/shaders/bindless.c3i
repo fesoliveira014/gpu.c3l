@@ -1,0 +1,37 @@
+module gpu_test;
+import gpu;
+
+const uint HEAP_TILE = 8;
+
+struct WriteRoot {
+    TextureIndex texture_index;
+    uint         width;
+    uint         height;
+    uint         _pad0;
+}
+
+struct SampleRoot {
+    GpuAddress   output_gpu;
+    TextureIndex texture_index;
+    SamplerIndex sampler_index;
+    uint         width;
+    uint         height;
+}
+
+struct VolumeHeapRoot {
+    GpuAddress   output_gpu;
+    TextureIndex texture_2d_index;
+    TextureIndex texture_3d_index;
+    SamplerIndex sampler_index;
+    uint         width;
+    uint         height;
+    uint         depth;
+}
+
+struct CubeHeapRoot {
+    GpuAddress   output_gpu;
+    TextureIndex cube_index;
+    TextureIndex face_index;
+    SamplerIndex nearest_sampler;
+    SamplerIndex linear_sampler;
+}

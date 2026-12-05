@@ -29,7 +29,7 @@ Consequences:
 
 | Need | Mechanism |
 |---|---|
-| shared scalar such as workgroup size | `const` in a `.abi` schema, emitted to GLSL and C3 by the generator |
+| shared scalar such as workgroup size | `const` in a shared `.c3i` file that the program and the c3sl shader read |
 | different interface in one module | `ShaderDesc.entry_point` |
 | different behavior | separate source, separate module |
 | runtime values | root data |

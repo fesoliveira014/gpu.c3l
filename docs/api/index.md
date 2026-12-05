@@ -206,8 +206,9 @@ Functions: `allocate_memory`, `allocate_mapped_memory`, `free_allocation`,
 
 ### [Shaders and pipelines](shaders_and_pipelines.md)
 
-Types: `RootPush`, `GraphicsRootPush`, `GeneratedDrawRecord`,
-`GeneratedDrawIndexedRecord`, `GeneratedDispatchRecord`, `PipelineHandle`,
+Types: `RootPush`, `GraphicsRootPush`, `ComputePush`, `GraphicsPush`,
+`GeneratedDrawRecord`, `GeneratedDrawIndexedRecord`, `GeneratedDispatchRecord`,
+`PipelineHandle`,
 `PrimitiveTopology`, `CompareOp`, `StencilOp`, `StencilFaceState`,
 `StencilState`, `CullMode`, `FrontFace`, `PolygonMode`,
 `BlendFactor`, `BlendOp`, `ColorWriteMask`, `ShaderDesc`, `DepthState`,

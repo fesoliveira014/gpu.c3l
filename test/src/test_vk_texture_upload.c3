@@ -1,6 +1,7 @@
 module gpu_test;
 
 import gpu;
+import test_shader;
 
 const uint UP_SIZE = 8;
 const usz MIP0_BYTES = UP_SIZE * UP_SIZE * 4;
@@ -353,7 +354,7 @@ fn void sampled_texture_upload_and_mip_readback() @test {
     defer free_owned_span(&device, &mip1_readback)!!;
 
     gpu::ShaderDesc sample_sd = {
-        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP,
     };
     gpu::ShaderDesc sample_shader = sample_sd;
     gpu::ComputePipelineDesc sample_pd = { .shader = sample_shader };
@@ -605,7 +606,7 @@ fn void compressed_upload_mip_chain_sample_and_readback() @test {
     gpu::flush_mapped_span(&device, root_owned.span)!!;
 
     gpu::ShaderDesc sample_shader = {
-        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP,
     };
     gpu::ComputePipelineDesc sample_pd = { .shader = sample_shader };
     gpu::PipelineHandle sample_pipe = gpu::create_compute_pipeline(&device, &sample_pd)!!;
@@ -766,7 +767,7 @@ fn void storage_write_direct_readback() @test {
     defer free_owned_span(&device, &readback)!!;
 
     gpu::ShaderDesc write_sd = {
-        .spirv = HEAP_WRITE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_WRITE_SPIRV[..], .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc write_shader = write_sd;
     gpu::ComputePipelineDesc write_pd = { .shader = write_shader };
@@ -916,7 +917,7 @@ fn void mip_subset_view_sampled() @test {
     defer free_owned_span(&device, &sample_out)!!;
 
     gpu::ShaderDesc sample_sd = {
-        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP,
     };
     gpu::ShaderDesc sample_shader = sample_sd;
     gpu::ComputePipelineDesc sample_pd = { .shader = sample_shader };

@@ -1,0 +1,32 @@
+module test_shader::ray_query_triangle;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Probes 0 to 2 hit the three triangles. Probe 3 misses them, and the cull mask of probe 4 hides them. *>
+fn void comp(ComputePush{RayQueryRoot} push @Push, uint[<3>] id @GlobalInvocationId) @Compute @LocalSize(1, 1, 1) {
+    if ((ulong)push.root.address == 0) return;
+    RayQueryRoot root = push.root.load();
+    uint probe = id.x;
+    float[<3>] origin = { 0.25f, 0.25f, -1.0f };
+    if (probe < 3) origin = { 0.25f + 2.0f * (float)probe, 0.25f, -1.0f };
+    if (probe == 3) origin = { 6.0f, 2.0f, -1.0f };
+    RayQuery query;
+    gpu::shader::init_ray_query(
+        query:                  &query,
+        acceleration_structure: root.acceleration_structure_index,
+        flags:                  RayFlags.OPAQUE,
+        cull_mask:              probe == 4 ? 0xf0 : 0x0f,
+        origin:                 origin,
+        t_min:                  0.0f,
+        direction:              { 0.0f, 0.0f, 1.0f },
+        t_max:                  10.0f,
+    );
+    while (query.proceed()) {}
+    bool hit = query.committed_type() == RayQueryCommitted.TRIANGLE;
+    GpuPtr{RayQueryResult} results = { root.output_gpu };
+    results[probe] = {
+        .hit                   = hit ? 1 : 0,
+        .instance_custom_index = hit ? query.committed_instance_custom_index() : 0,
+        .primitive_index       = hit ? query.committed_primitive_index() : 0,
+        .distance              = hit ? query.committed_t() : 0.0f,
+    };
+}

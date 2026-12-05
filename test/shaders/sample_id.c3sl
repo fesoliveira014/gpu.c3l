@@ -1,0 +1,6 @@
+module test_shader::sample_id;
+import c3sl;
+
+fn float[<4>] frag(uint sample @SampleIndex) @Fragment {
+    return { (float)sample / 255.0f, 0.0f, 0.0f, 1.0f };
+}

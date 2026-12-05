@@ -1,0 +1,25 @@
+module gpu_test;
+import gpu;
+
+struct BuildRoot {
+    GpuAddress indexed_args_gpu;
+    GpuAddress plain_args_gpu;
+    GpuAddress dispatch_args_gpu;
+    GpuAddress count_gpu;
+    uint       index_count;
+    uint       vertex_count;
+    uint       dispatch_x;
+    uint       count_value;
+}
+
+struct IndexWriteRoot {
+    GpuAddress indices_gpu;
+    uint       index_count;
+    uint       _pad0;
+}
+
+struct DispatchBuildRoot {
+    GpuAddress arguments_gpu;
+    uint       group_count;
+    uint       _pad0;
+}

@@ -55,6 +55,11 @@ gpu::cmd_draw(
 )!;
 ```
 
+A c3sl shader takes `ComputePush{Root}` or
+`GraphicsPush{VertexRoot, FragmentRoot}` from `gpu` as its push parameter.
+They have the layout of `RootPush` and `GraphicsRootPush`, with a typed
+pointer to each root.
+
 Zero is a valid root. The library never dereferences it. A shader that
 receives zero must branch before reading through it.
 
@@ -148,10 +153,11 @@ Layout rules:
 | `T[N]` | N × stride | alignment of `T` |
 
 Avoid `vec3`; `mat4` is the only matrix type and is column-major (`Mat4f`
-element `[c]` is column `c`). An array's stride is the element size rounded
-up to the element alignment. Pad explicitly where C3 packing and std430
-differ. Do not hand-write both sides; use the
-[generator](#schema-generator).
+is `std::math::Matrix4f`, which stores `m00`, `m10`, `m20`, `m30` first).
+An array's stride is the element size rounded up to the element alignment.
+Pad explicitly where C3 packing and std430 differ. A c3sl shader reads the
+C3 declaration itself, so only a GLSL shader repeats it; see
+[shared declarations](#shared-declarations).
 
 ## Data behind the root
 
@@ -260,6 +266,25 @@ The indices carry no ownership. Keep the `TextureView` alive while any
 shader can read its index; a destroyed view's slot is reused at once. A
 sampler index lives until the device is destroyed.
 
+### c3sl shaders
+
+A c3sl shader imports `gpu::shader`
+(`gpu/shader/heap.c3sl`). The module declares the same heap bindings and
+the same helper functions, with C3 names: `sample_2d`, `sample_2d_implicit`,
+`sample_3d`, `sample_cube`, `sample_shadow_2d`, `fetch_uint`,
+`load_storage`, `store_storage`, and their `_3d` forms. The helpers take a
+`TextureIndex` and a `SamplerIndex`.
+
+```c3
+fn float[<4>] frag(GraphicsPush{float[<4>], FragRoot} push @Push, float[<2>] uv @Location(0)) @Fragment {
+    FragRoot root = push.fragment_root.load();
+    return shader::sample_2d(root.texture_index, root.sampler_index, uv);
+}
+```
+
+`GpuAddress` comes from the c3sl support library, so a `GpuPtr` in a shared
+struct and a `GpuAddress` from the host are the same type.
+
 ### Multisample textures
 
 A sampled multisample texture (`TextureUsage` with `color_attach` or
@@ -323,8 +348,8 @@ offset and flags, and a BLAS `GpuAddress`. CPU code packs it with
 
 ## Indirect records
 
-The generated ABI contains C3 and GLSL twins of every GPU-written argument
-record:
+`gpu.c3i` declares every GPU-written argument record, and
+`include/shaders/generated/shader_abi.glsl` has its GLSL twin:
 
 | Record | Bytes | Consumed by |
 |---|---:|---|
@@ -342,101 +367,101 @@ Shared-root indirect draws pass one vertex and fragment root to every draw;
 index per-draw data with `gl_DrawID`. Generated records carry their own
 roots.
 
-## Schema generator
+## Shared declarations
 
-Write shared layouts once in a `.abi` file and generate both sides:
+A c3sl shader and the C3 program read the same declarations. Put them in a
+`.c3i` file: `c3c` reads it for the program, and `c3slc` reads it for the
+shader. Nothing is generated, so each declaration exists one time. `c3slc`
+checks the layout of each type that an entry point uses, with the
+validation profile (`scalar` by default, `std430` as an option). The binding
+that it writes repeats the C3 offsets as `$assert` checks.
 
-```text
-abi my_app;
+```c3
+module my_app;
+import c3sl, gpu;
 
 const uint TILE = 64;
 
-root ComputeRoot {
-    GpuAddress input_gpu;
-    GpuAddress output_gpu;
-    uint       count;
-    uint       _pad0;
-    uint       _pad1;
-    uint       _pad2;
-}
+typedef MaterialIndex = uint;
 
 struct Material {
-    vec4 base_color;
+    float[<4>]   base_color;
     TextureIndex albedo;
     SamplerIndex sampler;
-    uint _pad0;
-    uint _pad1;
+    uint         _pad0;
+    uint         _pad1;
+}
+
+struct TileRoot {
+    GpuPtr{Material} materials;
+    GpuPtr{float}    output;
+    uint             count;
+    MaterialIndex    material;
 }
 ```
 
-Declarations: `const`, `type Name : scalar`, `struct`, `root`, `push`,
-`push compute` / `push graphics`, and `extern struct` (GLSL twin of an
-existing C3 record). Field types: `uint`, `int`, `float`, `u64`, `vec2`,
-`vec4`, `mat4`, `GpuAddress`, `TextureIndex`, `SamplerIndex`,
-`AccelerationStructureIndex`, an earlier struct, or a fixed array `T[N]` of
-any of those (`uint[8] ids;`). `push` members, header or payload, stay
-scalar, vector, or semantic.
+The shader imports the shared module:
 
-Build the `gpu_shaders` tool once, then run it per project. It generates the
-ABI files and compiles the project's shaders in one call:
+```c3
+module my_app::tile;
+import c3sl, gpu, my_app;
+
+fn void comp(ComputePush{TileRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(my_app::TILE, 1, 1) {
+    TileRoot root = push.root.load();
+    if (id.x >= root.count) return;
+    Material material = root.materials[(uint)root.material];
+    root.output[id.x] = material.base_color.x;
+}
+```
+
+`c3slc` writes `tile.comp.spv` and the binding `tile.c3`. The program takes
+the SPIR-V, the entry point name, and the layout need from the binding:
+
+```c3
+gpu::ShaderDesc shader = {
+    .spirv                     = tile::COMP_SPIRV[..],
+    .entry_point               = tile::COMP,
+    .needs_scalar_block_layout = tile::COMP_NEEDS_SCALAR_BLOCK_LAYOUT,
+};
+```
+
+These examples pass `c3slc` and `spirv-val --target-env vulkan1.3`, and the
+shared file, the binding, and the program compile with `c3c` 0.8.6.
+
+The field types are `uint`, `int`, `float`, `ulong`, `float[<2>]`
+(`vec2`), `float[<4>]` (`vec4`), `Matrix4f` (`mat4`), `GpuAddress` or
+`GpuPtr{Type}`, `TextureIndex`, `SamplerIndex`,
+`AccelerationStructureIndex`, a struct, and a fixed array of these. A file
+that imports both `c3sl` and `gpu` names `GpuAddress`, `Vec4f`, and `Mat4f`
+with a module prefix, such as `gpu::GpuAddress`, because both libraries
+declare these names.
+
+### GLSL shaders
+
+GLSL shaders keep working: pipeline creation takes any valid SPIR-V that
+follows this contract. A GLSL shader includes the library records and
+declares its own types by hand, to match the C3 side:
+
+```glsl
+#include "generated/shader_abi.glsl"
+```
+
+The `gpu_shaders` tool compiles them:
 
 ```sh
 c3c build gpu_shaders --path lib/gpu.c3l/tools/gpu_shaders
-lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders \
-  --abi-dir abi \
-  --module my_app \
-  --c3-out src \
-  --glsl-out shaders/generated \
-  --shader-dir shaders
+lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders --shader-dir shaders
 ```
 
-`--abi-dir` reads every `.abi` file in the directory as its own schema and
-writes `src/<name>_abi.c3` and `shaders/generated/<name>_abi.glsl` for each
-one. `--shader-dir` compiles every `<stem>.<stage>.glsl` in the directory to
+`--shader-dir` compiles every `<stem>.<stage>.glsl` in the directory to
 `<stem>.spv` beside it (`--spv-out` selects another directory); the stage is
 the inner suffix (`.comp`, `.vert`, `.frag`, `.mesh`, `.task`, `.rgen`,
 `.rmiss`, `.rchit`, `.rahit`, `.rint`, `.rcall`). The library's
 `include/shaders` directory is located from the tool's own path; pass
 `--include <dir>` for additional include directories, or when the tool runs
-from somewhere other than its build directory.
-
-To merge several schema files into one namespace, list them instead of
-`--abi-dir`; `--c3-out` and `--glsl-out` are then file paths:
-
-```sh
-lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders \
-  --module my_app \
-  --c3-out src/shader_abi.c3 \
-  --glsl-out shaders/generated/my_app_abi.glsl \
-  abi/materials.abi abi/lights.abi
-```
-
-Add `--check` in CI to fail on drift; shaders still compile in that mode.
-`GLSLC` selects the compiler binary. The generator rejects implicit padding
-and names the `_padN` fields to add. Generated C3 carries size and offset
-assertions; generated GLSL emits `root` types as
-`buffer_reference` blocks and `struct` types as plain structs.
-
-`push compute Name { ... }` and `push graphics Name { ... }` declare an
-inline payload. The generator lays the fields out in the block from the
-header end, requiring explicit `_padN` fields for any gap (a compute payload
-that starts with a `vec4` begins with `uint _pad0; uint _pad1;`). The C3 side
-is a `@packed` struct whose offsets are the block offsets minus the header,
-asserted against the capacity. The GLSL side is the whole
-`layout(push_constant)` block named `pc`: the header for the role, then every
-field with its `layout(offset = N)`. Field names may not repeat the header
-names. Put a role-qualified `push` in a schema of its own, since every shader
-that includes the generated GLSL receives the block. A bare `push` keeps the
-library header meaning.
-
-Shaders include the library ABI and then the application ABI:
-
-```glsl
-#include "generated/shader_abi.glsl"
-#include "generated/my_app_abi.glsl"
-```
-
-GLSL names are emitted verbatim. Do not use GLSL keywords as field names.
+from somewhere other than its build directory. `GLSLC` selects the compiler
+binary.
 
 ## Pipeline validation
 
@@ -453,5 +478,4 @@ Pipeline creation reflects the selected entry point and rejects with
 Binding 5 on a device without ray features returns `UNSUPPORTED_FEATURE`.
 
 Header members must be flat unsigned 64-bit addresses. Payload members after
-the header are not shape-checked; the application owns their layout through
-the schema generator or by hand.
+the header are not shape-checked; the application owns their layout.

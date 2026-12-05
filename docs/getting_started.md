@@ -15,9 +15,13 @@ Targets: C3 0.8.6, `linux-x64` or `windows-x64`, Vulkan 1.3.
 - A Vulkan 1.3 loader and driver at run time (nothing links the loader; see
   [runtime](api/runtime_and_devices.md#runtime)). On a headless Linux box,
   lavapipe works.
-- `glslc` (Vulkan SDK or shaderc) to compile GLSL to SPIR-V.
-- Git with submodule support and Python 3, if cloning instead of using
-  release artifacts.
+- [c3sl](https://github.com/fesoliveira014/c3sl), the shading language of
+  the examples. Its compiler, `c3slc`, compiles the shaders. Its support
+  library, `c3sl.c3l`, holds the types that the shaders and the program share.
+  The install steps below get both.
+- Git with submodule support and Python 3.
+- `glslc` (Vulkan SDK or shaderc), only for shaders in GLSL (see
+  [GLSL shaders](#glsl-shaders)).
 
 ## Install
 
@@ -29,9 +33,12 @@ hello_gpu/
 │   ├── gpu.c3l/          git submodule, or gpu-v<version>.c3l (file or unzipped directory)
 │   ├── vk.c3l/           release artifact or submodule
 │   ├── vma.c3l/          release artifact or submodule
-│   └── spvreflect.c3l/   release artifact or submodule
+│   ├── spvreflect.c3l/   release artifact or submodule
+│   └── c3sl/             clone of the c3sl repository
 ├── shaders/
-│   └── doubler.comp.glsl
+│   ├── doubler.c3i       declarations that the program and the shader share
+│   ├── doubler.c3sl      the shader
+│   └── generated/        written by c3slc
 ├── src/
 │   └── main.c3
 └── project.json
@@ -41,7 +48,17 @@ Download `gpu-v<version>.c3l` from the
 [latest release](https://github.com/fesoliveira014/gpu.c3l/releases/latest)
 and the `vk`, `vma` and `spvreflect` artifacts from their releases (the
 `linux-x64` or `windows-x64` build of each), and put them in `lib/`. To use
-the `gpu_shaders` tool, unzip the `gpu` artifact into `lib/gpu.c3l/`.
+the `gpu_shaders` tool for GLSL, unzip the `gpu` artifact into `lib/gpu.c3l/`.
+
+c3sl has no release artifact yet. Clone it at the commit that the `c3sl`
+component of `BUNDLE.json` in the `gpu` artifact records, then build
+`c3slc`:
+
+```sh
+git clone https://github.com/fesoliveira014/c3sl lib/c3sl
+git -C lib/c3sl checkout <commit>
+c3c build c3slc --path lib/c3sl
+```
 
 To work from git instead, add the library as a submodule pinned to a release
 tag, then download the native libraries git does not carry: the VMA static
@@ -54,26 +71,28 @@ git submodule update --init --recursive lib/gpu.c3l
 git config -f .gitmodules submodule.lib/gpu.c3l.shallow true
 python3 lib/gpu.c3l/scripts/fetch_vma_libs.py
 python3 lib/gpu.c3l/scripts/fetch_spvreflect_lib.py   # Windows only
+c3c build c3slc --path lib/gpu.c3l/lib/c3sl
 ```
 
-In the git form the three binding packages sit at `lib/gpu.c3l/lib/`, so add
-`"lib/gpu.c3l/lib"` to `dependency-search-paths` beside `"lib"`.
+In the git form the binding packages and c3sl sit at `lib/gpu.c3l/lib/`.
+Add `"lib/gpu.c3l/lib"` to `dependency-search-paths` beside `"lib"`, and
+use `lib/gpu.c3l/lib/c3sl` wherever this guide says `lib/c3sl`.
 
-Both forms provide `gpu`, its three binding packages, and the `gpu_shaders`
-tool. `project.json` resolves all four packages; with release artifacts `lib/`
-is the only search path:
+Both forms provide `gpu`, its three binding packages, c3sl, and the
+`gpu_shaders` tool. `project.json` resolves the five packages and lists the
+shared declarations and the generated binding as sources:
 
 ```json
 {
   "langrev": "1",
-  "dependency-search-paths": [ "lib" ],
-  "dependencies": [ "gpu", "vk", "vma", "spvreflect" ],
+  "dependency-search-paths": [ "lib", "lib/c3sl/lib" ],
+  "dependencies": [ "gpu", "vk", "vma", "spvreflect", "c3sl" ],
   "output": "build",
   "wincrt": "static",
   "targets": {
     "hello_gpu": {
       "type": "executable",
-      "sources": [ "src/main.c3" ]
+      "sources": [ "src/main.c3", "shaders/doubler.c3i", "shaders/generated/doubler_pass.c3" ]
     }
   }
 }
@@ -95,65 +114,74 @@ adds windowed presentation. Work submission and shutdown remain explicit.
 
 Complete source:
 [`examples/getting_started/src/main.c3`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/getting_started/src/main.c3).
+Shared declarations:
+[`examples/getting_started/shaders/doubler.c3i`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/getting_started/shaders/doubler.c3i).
 Shader:
-[`examples/getting_started/shaders/doubler.comp.glsl`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/getting_started/shaders/doubler.comp.glsl).
+[`examples/getting_started/shaders/doubler.c3sl`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/getting_started/shaders/doubler.c3sl).
+
+### The shared declarations
+
+The program and the shader use one declaration of each shared type. `c3c`
+reads `shaders/doubler.c3i` for the program, and `c3slc` reads the same file
+for the shader:
+
+```c3
+module hello_gpu::doubler;
+import c3sl;
+
+const uint GROUP_SIZE = 64;
+
+<* The root record. The host writes it, and the shader reads it through the push block. *>
+struct DoublerRoot {
+    GpuPtr{float} input;
+    GpuPtr{float} output;
+    uint count;
+}
+
+struct DoublerPush {
+    GpuPtr{DoublerRoot} root;
+}
+```
+
+A `GpuPtr{T}` is a 64-bit [GPU address](concepts.md#gpu-addresses-and-root-pointers)
+with the type of its target. The push block holds one address: the address
+of the root record.
 
 ### The shader
 
-The compute shader receives one 64-bit
-[root address](concepts.md#gpu-addresses-and-root-pointers) by push constant,
-reads a root struct through it, and follows two more addresses to the arrays:
+```c3
+module hello_gpu::doubler_pass;
+import c3sl, hello_gpu::doubler;
 
-```glsl
-#version 460
-#extension GL_EXT_buffer_reference : require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
-
-#include "buffer_reference.glsl"
-
-layout(local_size_x = 64) in;
-
-layout(buffer_reference, std430) buffer DoublerRoot {
-    uint64_t input_gpu;
-    uint64_t output_gpu;
-    uint count;
-};
-GPU_DECLARE_READONLY_ARRAY_REF(InBuf, float);
-GPU_DECLARE_WRITEONLY_ARRAY_REF(OutBuf, float);
-
-layout(push_constant) uniform Push {
-    uint64_t root_gpu;
-};
-
-void main() {
-    DoublerRoot root = DoublerRoot(root_gpu);
-    uint i = gl_GlobalInvocationID.x;
-    if (i < root.count) {
-        OutBuf(root.output_gpu).values[i] = InBuf(root.input_gpu).values[i] * 2.0;
+fn void compute(DoublerPush push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(doubler::GROUP_SIZE, 1, 1) {
+    DoublerRoot root = push.root.load();
+    if (id.x < root.count) {
+        root.output[id.x] = root.input[id.x] * 2.0f;
     }
 }
 ```
 
-Compile it with the library's shader tool, which adds the library include
-directory and writes `shaders/doubler.comp.spv`:
+A `.c3sl` file is valid C3. The attributes mark the entry point (`@Compute`),
+its workgroup size, the push block, and the built-in values. `load` reads
+the root record through its address, and an index reads or writes an element
+of an array through its address.
+
+### Compile the shader
 
 ```sh
-c3c build gpu_shaders --path lib/gpu.c3l/tools/gpu_shaders
-lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders --shader-dir shaders
+mkdir -p shaders/generated
+lib/c3sl/build/c3slc -o shaders/generated -I lib/c3sl/lib/c3sl.c3l -I shaders shaders/doubler.c3sl
 ```
 
-The same tool generates matching C3 and GLSL declarations from a schema; see
-[Shader ABI](shader_abi.md#schema-generator).
-
-The C3 side declares the same root struct:
-
-```c3
-struct DoublerRoot {
-    gpu::GpuAddress input_gpu;
-    gpu::GpuAddress output_gpu;
-    uint            count;
-}
-```
+`c3slc` writes one SPIR-V file for each entry point,
+`doubler_pass.compute.spv`, and one C3 binding for the shader module,
+`doubler_pass.c3`. The binding embeds the SPIR-V and declares the entry point
+name and its reflection data. It also checks with `$assert` that `c3c` lays
+out `DoublerRoot` and `DoublerPush` as the shader reads them. It declares no
+copy of the shared types. A shader that imports `gpu::shader`, for the
+texture heap, also needs `-I lib/gpu.c3l/gpu`. See
+[c3sl shaders](shader_abi.md#c3sl-shaders).
 
 ### Runtime and device
 
@@ -219,17 +247,23 @@ gpu::flush_mapped_span(&device, input.span)!;
 
 ### Pipeline
 
-The SPIR-V is embedded at compile time and borrowed only for the create call:
+The program imports the binding, `hello_gpu::doubler_pass`. The SPIR-V is
+embedded at compile time and borrowed only for the create call:
 
 ```c3
-const char[*] DOUBLER_SPIRV = $embed("../shaders/doubler.comp.spv");
-
-gpu::ComputePipelineDesc pipe_desc = {
-    .shader = { .spirv = DOUBLER_SPIRV[..], .entry_point = "main" },
+gpu::ShaderDesc shader_desc = {
+    .spirv       = doubler_pass::COMPUTE_SPIRV[..],
+    .entry_point = doubler_pass::COMPUTE,
+    .reflection  = &doubler_pass::COMPUTE_REFLECTION,
 };
+gpu::ComputePipelineDesc pipe_desc = { .shader = shader_desc };
 gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &pipe_desc)!;
 defer (void)gpu::destroy_pipeline(&device, pipeline);
 ```
+
+The reflection data is optional. With it, pipeline creation checks that the
+stage, the workgroup size, the push block, and the bindings of the SPIR-V
+match the binding (see [shaders and pipelines](api/shaders_and_pipelines.md)).
 
 ### Root data
 
@@ -249,11 +283,14 @@ gpu::GpuAllocation root_allocation = root.span.allocation();
 defer (void)gpu::free_allocation(&device, &root_allocation);
 
 DoublerRoot* record = (DoublerRoot*)root.bytes.ptr;
-record.input_gpu  = gpu::get_span_address(&device, input.span);
-record.output_gpu = gpu::get_span_address(&device, output.span);
-record.count      = COUNT;
+record.input  = { (c3sl::GpuAddress)gpu::get_span_address(&device, input.span) };
+record.output = { (c3sl::GpuAddress)gpu::get_span_address(&device, output.span) };
+record.count  = COUNT;
 gpu::flush_mapped_span(&device, root.span)!;
 ```
+
+A `GpuPtr{float}` holds a `c3sl::GpuAddress`, so the address of each span
+goes into one.
 
 ### Record, submit, wait
 
@@ -273,7 +310,7 @@ gpu::cmd_bind_pipeline(&commands, pipeline)!;
 gpu::cmd_dispatch(
     commands: &commands,
     root:     root.address,
-    groups:   { (COUNT + 63) / 64, 1, 1 },
+    groups:   { (COUNT + doubler::GROUP_SIZE - 1) / doubler::GROUP_SIZE, 1, 1 },
 )!;
 gpu::Barrier to_host = {
     .before = { .compute },
@@ -288,7 +325,9 @@ gpu::CompletionPoint completion = gpu::submit(queue, &submit)!;
 gpu::wait_completion(completion)!;
 ```
 
-The compute-to-host barrier makes the output visible to the CPU. `submit`
+The group count comes from `GROUP_SIZE`, the constant that also sets the
+workgroup size of the shader. The compute-to-host barrier makes the output
+visible to the CPU. `submit`
 consumes the executable list and returns the point that every later reuse
 waits on. `end_commands` and `submit` zero the tokens they consume, so the
 deferred discards are no-ops after a successful end and submit; they only run
@@ -320,6 +359,72 @@ c3c run hello_gpu --path .
 ```text
 hello_gpu: all 256 values doubled on the GPU
 ```
+
+## GLSL shaders
+
+The library also takes SPIR-V from GLSL. The same compute shader in GLSL
+receives the root address by push constant and follows the addresses with
+buffer references:
+
+```glsl
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "buffer_reference.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(buffer_reference, std430) buffer DoublerRoot {
+    uint64_t input_gpu;
+    uint64_t output_gpu;
+    uint count;
+};
+GPU_DECLARE_READONLY_ARRAY_REF(InBuf, float);
+GPU_DECLARE_WRITEONLY_ARRAY_REF(OutBuf, float);
+
+layout(push_constant) uniform Push {
+    uint64_t root_gpu;
+};
+
+void main() {
+    DoublerRoot root = DoublerRoot(root_gpu);
+    uint i = gl_GlobalInvocationID.x;
+    if (i < root.count) {
+        OutBuf(root.output_gpu).values[i] = InBuf(root.input_gpu).values[i] * 2.0;
+    }
+}
+```
+
+Name the file `<name>.<stage>.glsl`, such as `shaders/doubler.comp.glsl`.
+The library's shader tool compiles every such file in a folder with
+`glslc --target-env=vulkan1.3`, adds the library include directory, and
+writes `shaders/doubler.comp.spv`:
+
+```sh
+c3c build gpu_shaders --path lib/gpu.c3l/tools/gpu_shaders
+lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders --shader-dir shaders
+```
+
+With GLSL, the program declares the root struct a second time, and nothing
+checks that the two declarations agree:
+
+```c3
+struct DoublerRoot {
+    gpu::GpuAddress input_gpu;
+    gpu::GpuAddress output_gpu;
+    uint            count;
+}
+
+const char[*] DOUBLER_SPIRV = $embed("../shaders/doubler.comp.spv");
+
+gpu::ComputePipelineDesc pipe_desc = {
+    .shader = { .spirv = DOUBLER_SPIRV[..], .entry_point = "main" },
+};
+```
+
+[Shader ABI](shader_abi.md) describes the root structs, the buffer
+references, and the heap indices for both languages.
 
 ## Step 2: a triangle in an SDL3 window
 
@@ -370,7 +475,8 @@ void main() {
 }
 ```
 
-Compile both with `--target-env vulkan1.3` as in step 1.
+The sample writes them in GLSL. Compile them with the shader tool, as in
+[GLSL shaders](#glsl-shaders).
 
 ### Window and surface
 
@@ -607,7 +713,9 @@ comes back.
   explicit GPU APIs.
 - [Architecture](architecture.md): the ownership, memory, and sync model.
 - [Shader ABI](shader_abi.md): root structs, buffer references, heap
-  indices, and the schema generator.
+  indices, and shared declarations.
+- [c3sl](https://github.com/fesoliveira014/c3sl): the shading language, its
+  definition, and its compiler.
 - [Cookbook](cookbook.md): uploads, readback, textures, indirect draws,
   multiple queues, resize.
 - [API reference](api/index.md): every public symbol by domain.

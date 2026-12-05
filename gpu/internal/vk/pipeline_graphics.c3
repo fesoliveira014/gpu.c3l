@@ -501,6 +501,7 @@ fn gpu::PipelineHandle? create_graphics_pipeline_from_modules(
         state:      state,
         id:         prepared_vertex_shader.id,
         debug_name: vertex_desc.debug_name,
+        reflection: vertex_desc.reflection,
         out_input:  &vertex_code,
     );
     PipelineShaderModule vertex_shader = create_pipeline_shader_module_with_ops(
@@ -516,6 +517,7 @@ fn gpu::PipelineHandle? create_graphics_pipeline_from_modules(
         state:      state,
         id:         prepared_fragment_shader.id,
         debug_name: fragment_desc.debug_name,
+        reflection: fragment_desc.reflection,
         out_input:  &fragment_code,
     );
     PipelineShaderModule fragment_shader = create_pipeline_shader_module_with_ops(
@@ -826,6 +828,7 @@ fn gpu::PipelineHandle? create_mesh_pipeline_from_modules(
             state:      state,
             id:         identity.id,
             debug_name: descs[i].debug_name,
+            reflection: descs[i].reflection,
             out_input:  &code,
         );
         modules[i] = create_pipeline_shader_module_with_ops(

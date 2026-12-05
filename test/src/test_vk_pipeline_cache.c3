@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -14,14 +15,13 @@ import std::thread;
 // refcounted cache entries, per-target color state, shared layouts, and dynamic
 // raster state.
 
-const char[*] CACHE_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] CACHE_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
-const char[*] CACHE_TARGETS_FRAG_SPIRV =
-    $embed("shaders/pipeline_targets.frag.spv");
-const char[*] CACHE_COMP_SPIRV     = $embed("shaders/root_pointer.comp.spv");
-const char[*] CACHE_ALT_COMP_SPIRV = $embed("shaders/heap_write.comp.spv");
-const char[*] CACHE_CLIP_VERT_SPIRV = $embed("shaders/clip_distance.vert.spv");
-const char[*] CACHE_SAMPLE_ID_FRAG_SPIRV = $embed("shaders/sample_id.frag.spv");
+const char[*] CACHE_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] CACHE_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] CACHE_TARGETS_FRAG_SPIRV = pipeline_targets::FRAG_SPIRV;
+const char[*] CACHE_COMP_SPIRV     = root_pointer::COMP_SPIRV;
+const char[*] CACHE_ALT_COMP_SPIRV = heap_write::COMP_SPIRV;
+const char[*] CACHE_CLIP_VERT_SPIRV = clip_distance::VERT_SPIRV;
+const char[*] CACHE_SAMPLE_ID_FRAG_SPIRV = sample_id::FRAG_SPIRV;
 
 const uint CACHE_RT_SIZE = 16;
 const usz CACHE_RT_BYTES = CACHE_RT_SIZE * CACHE_RT_SIZE * 4;
@@ -240,11 +240,11 @@ fn int record_generated_dispatch(void* raw_args) {
 fn CacheShaders make_cache_shaders() {
     gpu::ShaderDesc vert_sd = {
         .spirv       = CACHE_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc frag_sd = {
         .spirv       = CACHE_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     return {
         .vert = vert_sd,
@@ -294,7 +294,7 @@ fn void two_color_targets_lower_independent_blend_and_write_masks() @test {
     CacheShaders shaders = make_cache_shaders();
     gpu::ShaderDesc target_frag_desc = {
         .spirv       = CACHE_TARGETS_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = pipeline_targets::FRAG,
     };
     shaders.frag = target_frag_desc;
 
@@ -539,7 +539,7 @@ fn void compute_pipelines_dedup_and_share_layouts() @test {
 
     gpu::ShaderDesc comp_sd = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc comp = comp_sd;
 
@@ -553,7 +553,7 @@ fn void compute_pipelines_dedup_and_share_layouts() @test {
 
     gpu::ShaderDesc alt_sd = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc alt = alt_sd;
     gpu::ComputePipelineDesc distinct_desc = { .shader = alt };
@@ -584,7 +584,7 @@ fn void caller_shader_storage_is_call_scoped_and_deduplicates() @test {
     mem::copy(first_storage.ptr, source.ptr, source.len);
     gpu::ShaderDesc first_desc = {
         .spirv       = first_storage,
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ComputePipelineDesc first_pipeline_desc = {
         .shader = first_desc,
@@ -620,7 +620,7 @@ fn void caller_shader_storage_is_call_scoped_and_deduplicates() @test {
     mem::copy(second_storage.ptr, source.ptr, source.len);
     gpu::ShaderDesc second_desc = {
         .spirv       = second_storage,
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ComputePipelineDesc second_pipeline_desc = {
         .shader = second_desc,
@@ -667,7 +667,7 @@ fn void native_shader_module_borrows_aligned_store_words() @test {
     vk::VkDeviceState* state = cache_test_state(&device);
     gpu::ShaderDesc desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     vk::ShaderIdentityInput borrowed_input;
     vk::normalize_shader_input(
@@ -699,6 +699,7 @@ fn void native_shader_module_borrows_aligned_store_words() @test {
         state:      state,
         id:         shader_id,
         debug_name: null,
+        reflection: null,
         out_input:  &stored_input,
     );
     ShaderModuleCodeCapture capture = {
@@ -736,7 +737,7 @@ fn void shader_store_cache_hit_reference_is_stable() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc desc = { .shader = shader };
@@ -786,7 +787,7 @@ fn void shader_store_collision_verification_is_exact() @test {
     distinct_storage[distinct_storage.len - 1] ^= 1;
     gpu::ShaderDesc first_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc distinct_desc = first_desc;
     distinct_desc.spirv = distinct_storage;
@@ -929,7 +930,7 @@ fn void shader_store_reuses_entries_across_unique_churn() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc desc = { .shader = shader };
@@ -980,7 +981,7 @@ fn void full_pipeline_capacity_faults_before_shader_store_mutation() @test {
 
     gpu::ShaderDesc compute_shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc compute_shader = compute_shader_desc;
     gpu::ComputePipelineDesc compute = { .shader = compute_shader };
@@ -1049,7 +1050,7 @@ fn void pipeline_creation_faults_release_owned_shader_identity() @test {
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc desc = { .shader = shader };
@@ -1121,7 +1122,7 @@ fn void pipeline_creation_faults_release_owned_shader_identity() @test {
 fn void shader_desc_is_reusable_across_devices() @test {
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
 
@@ -1656,6 +1657,75 @@ fn void line_polygon_mode_respects_optional_feature() @test {
     gpu::destroy_pipeline(&device, line_pipeline)!!;
 }
 
+fn void assert_compute_unsupported(gpu::Device* device, gpu::ComputePipelineDesc* desc, String message) {
+    uint entries_before = cache_entry_count(device);
+    assert(@catch(gpu::create_compute_pipeline(device, desc)) == gpu::UNSUPPORTED_FEATURE, "%s", message);
+    assert(cache_entry_count(device) == entries_before, "an unsupported shader publishes no cache entry");
+}
+
+fn void assert_compute_created(gpu::Device* device, gpu::ComputePipelineDesc* desc) {
+    gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(device, desc)!!;
+    gpu::destroy_pipeline(device, pipeline)!!;
+}
+
+fn void compute_shader_features_respect_device_caps() @test {
+    VulkanValidationCapture validation;
+    gpu::Device device = make_offscreen_test_device(&validation);
+    defer destroy_test_device(&device)!!;
+    validation.errors = 0;
+    vk::VkDeviceState* state = cache_test_state(&device);
+    gpu::DeviceCaps device_caps = state.caps;
+
+    gpu::ComputePipelineDesc subgroup_sum = {
+        .shader = {
+            .spirv       = optional_features::SUBGROUP_SUM_SPIRV[..],
+            .entry_point = optional_features::SUBGROUP_SUM,
+        },
+    };
+    gpu::ComputePipelineDesc buffer_count = {
+        .shader = {
+            .spirv       = optional_features::BUFFER_COUNT_SPIRV[..],
+            .entry_point = optional_features::BUFFER_COUNT,
+        },
+    };
+    gpu::ComputePipelineDesc shared_count = {
+        .shader = {
+            .spirv       = optional_features::SHARED_COUNT_SPIRV[..],
+            .entry_point = optional_features::SHARED_COUNT,
+        },
+    };
+    gpu::ComputePipelineDesc scalar_root = {
+        .shader = {
+            .spirv                     = root_pointer::COMP_SPIRV[..],
+            .entry_point               = root_pointer::COMP,
+            .needs_scalar_block_layout = true,
+        },
+    };
+
+    state.caps.subgroups.operations.arithmetic = false;
+    assert_compute_unsupported(&device, &subgroup_sum, "a subgroup group the device lacks faults UNSUPPORTED_FEATURE");
+    state.caps = device_caps;
+    state.caps.subgroups.stages.compute = false;
+    assert_compute_unsupported(&device, &subgroup_sum, "a subgroup operation in an unsupported stage faults");
+    state.caps = device_caps;
+    state.caps.int64_buffer_atomics = false;
+    assert_compute_unsupported(&device, &buffer_count, "a 64-bit buffer atomic without the feature faults");
+    if (device_caps.int64_shared_atomics) assert_compute_created(&device, &shared_count);
+    state.caps = device_caps;
+    state.caps.int64_shared_atomics = false;
+    assert_compute_unsupported(&device, &shared_count, "a 64-bit shared atomic without the feature faults");
+    if (device_caps.int64_buffer_atomics) assert_compute_created(&device, &buffer_count);
+    state.caps = device_caps;
+    state.caps.scalar_block_layout = false;
+    assert_compute_unsupported(&device, &scalar_root, "needs_scalar_block_layout without the feature faults");
+    state.caps = device_caps;
+
+    bool subgroup_sum_supported = device_caps.subgroups.operations.arithmetic && device_caps.subgroups.stages.compute;
+    if (subgroup_sum_supported) assert_compute_created(&device, &subgroup_sum);
+    if (device_caps.scalar_block_layout) assert_compute_created(&device, &scalar_root);
+    assert(validation.errors == 0, "pipelines that pass the feature checks are validation-clean");
+}
+
 fn void clip_distance_respects_optional_feature() @test {
     VulkanValidationCapture validation;
     gpu::RuntimeDesc desc = {
@@ -1670,7 +1740,7 @@ fn void clip_distance_respects_optional_feature() @test {
     CacheShaders shaders = make_cache_shaders();
     gpu::ShaderDesc clip_vert = {
         .spirv       = CACHE_CLIP_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = clip_distance::VERT,
     };
     shaders.vert = clip_vert;
     gpu::Format[1] pipeline_colors = {
@@ -1713,7 +1783,7 @@ fn void sample_shading_respects_optional_feature() @test {
 
     gpu::ShaderDesc sample_id_shader = {
         .spirv       = CACHE_SAMPLE_ID_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = sample_id::FRAG,
     };
     gpu::GraphicsPipelineDesc sample_id = base_graphics_desc(&shaders, pipeline_colors[..]);
     sample_id.fragment_shader = sample_id_shader;
@@ -1774,7 +1844,7 @@ fn void compute_layout_exists_before_pipeline_creation() @test {
 
     gpu::ShaderDesc comp_sd = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc comp = comp_sd;
     gpu::ComputePipelineDesc desc = { .shader = comp };
@@ -1799,7 +1869,7 @@ fn void generated_dispatch_layout_survives_concurrent_pipeline_creation() @test 
 
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -1872,7 +1942,7 @@ fn void generated_dispatch_layout_survives_concurrent_pipeline_creation() @test 
 
     gpu::ShaderDesc alternate_desc = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc alternate_shader = alternate_desc;
     gpu::ComputePipelineDesc alternate_pipeline_desc = {
@@ -1909,7 +1979,7 @@ fn void repeated_compute_creation_deduplicates_identity() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc shader_desc = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     char[] equivalent_storage = mem::new_array(char, CACHE_COMP_SPIRV.len);
@@ -1924,7 +1994,7 @@ fn void repeated_compute_creation_deduplicates_identity() @test {
     gpu::ShaderDesc equivalent_shader = equivalent_desc;
     gpu::ShaderDesc distinct_desc = {
         .spirv       = CACHE_ALT_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc distinct_shader = distinct_desc;
     gpu::ComputePipelineDesc[3] descs = {
@@ -2062,7 +2132,7 @@ fn void graphics_fragment_failure_releases_vertex_preparation() @test {
     gpu::ShaderDesc valid_fragment = shaders.frag;
     shaders.frag = {
         .spirv       = CACHE_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::Format[1] colors = {
         gpu::Format.RGBA8_UNORM,

@@ -1,0 +1,12 @@
+module test_shader::heap_dimensions;
+import c3sl, gpu, gpu::shader;
+
+<* Uses the 2D and the 3D sampled and storage heaps, for the heap reflection test. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    TextureIndex texture = { .value = 1 };
+    SamplerIndex sampler = { .value = 1 };
+    float[<4>] sampled = shader::sample_2d(texture, sampler, { 0.5f, 0.5f })
+        + shader::sample_3d(texture, sampler, { 0.5f, 0.5f, 0.5f });
+    shader::store_storage(texture, { 0, 0 }, sampled);
+    shader::store_storage_3d(texture, { 0, 0, 0 }, sampled);
+}

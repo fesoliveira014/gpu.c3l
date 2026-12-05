@@ -117,13 +117,16 @@ jobs:
           python3 -B -m unittest scripts.test_contract_probe -v
           c3c test shader_abi --path test/cpu
 
+      - name: Build c3slc
+        run: c3c build c3slc --path lib/c3sl
+
       - name: Shader tool tests
         run: |
           c3c test unit --path tools/gpu_shaders
-          python3 -B -m unittest scripts.test_build_shaders
+          python3 -B -m unittest scripts.test_shader_headers
 
-      - name: ABI check and shader build
-        run: python3 scripts/build_shaders.py --check
+      - name: Shader build
+        run: python3 scripts/build_shaders.py
 
       - name: Run getting-started consumer
         run: |
@@ -145,12 +148,17 @@ jobs:
             (cd "lib/$backend.c3l" && tar --exclude=./.git --exclude=./test -cf - .) \
               | (cd "$CONSUMER/lib/$backend.c3l" && tar -xf -)
           done
+          mkdir -p "$CONSUMER/lib/c3sl"
+          git -C lib/c3sl archive HEAD | (cd "$CONSUMER/lib/c3sl" && tar -xf -)
+          c3c build c3slc --path "$CONSUMER/lib/c3sl"
           cp -R examples/getting_started/src "$CONSUMER/src"
-          cp -R examples/getting_started/shaders "$CONSUMER/shaders"
-          rm -f "$CONSUMER"/shaders/*.spv
+          mkdir -p "$CONSUMER/shaders/generated"
+          cp examples/getting_started/shaders/doubler.c3i examples/getting_started/shaders/doubler.c3sl \
+            "$CONSUMER/shaders/"
           cp examples/getting_started/project.release.json "$CONSUMER/project.json"
           c3c build gpu_shaders --path "$CONSUMER/lib/gpu.c3l/tools/gpu_shaders"
-          "$CONSUMER/lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders" --shader-dir "$CONSUMER/shaders"
+          (cd "$CONSUMER" && lib/c3sl/build/c3slc -o shaders/generated \
+            -I lib/c3sl/lib/c3sl.c3l -I shaders shaders/doubler.c3sl)
           c3c build hello_gpu --path "$CONSUMER"
           "$CONSUMER/build/hello_gpu"
 
@@ -183,6 +191,7 @@ jobs:
           c3c test vk_unified_layouts --path test --test-show-output
           c3c test vk_wsi --path test --test-show-output
           c3c test vk_optional_generated_work --path test --test-show-output
+          c3c test vk_runtime_compile --path test --test-show-output
           c3c test vk_ray_tracing --path test --test-show-output
           c3c test vk_sparse_texture --path test --test-show-output
           c3c test vk_sparse_bind --path test --test-show-output
@@ -293,17 +302,18 @@ jobs:
             --version "$RELEASE_VERSION" \
             --output-dir dist
 
+      - name: Build c3slc
+        run: c3c build c3slc --path lib/c3sl
+
       - name: Shader tool tests
         run: |
           c3c test unit --path tools/gpu_shaders
-          python -B -m unittest scripts.test_build_shaders
+          python -B -m unittest scripts.test_shader_headers
 
-      - name: ABI check and shader build
+      - name: Shader build
         run: |
-          C3C="$(cygpath -w "$(command -v c3c)")" \
-          GLSLC="$(cygpath -w "$(command -v glslc)")" \
           SPIRV_AS="$(cygpath -w "$(command -v spirv-as)")" \
-          python scripts/build_shaders.py --check
+          python scripts/build_shaders.py
 
       - name: Build benchmark targets
         run: |
@@ -370,13 +380,17 @@ jobs:
             (cd "lib/$backend.c3l" && tar --exclude=./.git --exclude=./test -cf - .) \
               | (cd "$CONSUMER/lib/$backend.c3l" && tar -xf -)
           done
+          mkdir -p "$CONSUMER/lib/c3sl"
+          git -C lib/c3sl archive HEAD | (cd "$CONSUMER/lib/c3sl" && tar -xf -)
+          c3c build c3slc --path "$CONSUMER/lib/c3sl"
           cp -R examples/getting_started/src "$CONSUMER/src"
-          cp -R examples/getting_started/shaders "$CONSUMER/shaders"
-          rm -f "$CONSUMER"/shaders/*.spv
+          mkdir -p "$CONSUMER/shaders/generated"
+          cp examples/getting_started/shaders/doubler.c3i examples/getting_started/shaders/doubler.c3sl \
+            "$CONSUMER/shaders/"
           cp examples/getting_started/project.release.json "$CONSUMER/project.json"
           c3c build gpu_shaders --path "$CONSUMER/lib/gpu.c3l/tools/gpu_shaders"
-          GLSLC="$(cygpath -w "$(command -v glslc)")" \
-            "$CONSUMER/lib/gpu.c3l/tools/gpu_shaders/build/gpu_shaders.exe" --shader-dir "$CONSUMER/shaders"
+          (cd "$CONSUMER" && lib/c3sl/build/c3slc.exe -o shaders/generated \
+            -I lib/c3sl/lib/c3sl.c3l -I shaders shaders/doubler.c3sl)
           c3c build hello_gpu --path "$CONSUMER"
           "$CONSUMER/build/hello_gpu.exe"
 
@@ -395,6 +409,7 @@ jobs:
           c3c test vk_core --path test --test-show-output
           c3c test vk_wsi --path test --test-show-output
           c3c test vk_optional_generated_work --path test --test-show-output
+          c3c test vk_runtime_compile --path test --test-show-output
           c3c test vk_ray_tracing --path test --test-show-output
 
   release:

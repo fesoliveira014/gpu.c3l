@@ -1,0 +1,11 @@
+module test_shader::root_array;
+import c3sl;
+
+struct ArrayPush {
+    ulong[1] root_gpu;
+}
+
+<* A push block whose root member is an array. *>
+fn void comp(ArrayPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu[0] == 1) c3sl::memory_barrier(BUFFER);
+}

@@ -1,0 +1,13 @@
+module test_shader::heap_sample;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn void comp(ComputePush{SampleRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_test::HEAP_TILE, gpu_test::HEAP_TILE, 1) {
+    SampleRoot root = push.root.load();
+    uint[<2>] p = id.xy;
+    if (p.x >= root.width || p.y >= root.height) return;
+    float[<2>] size = { (float)root.width, (float)root.height };
+    float[<2>] uv = ((float[<2>])p + 0.5f) / size;
+    GpuPtr{float[<4>]} output = { root.output_gpu };
+    output[p.y * root.width + p.x] = shader::sample_2d(root.texture_index, root.sampler_index, uv);
+}

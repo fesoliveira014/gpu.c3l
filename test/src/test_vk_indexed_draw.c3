@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu;
 import gpu::internal @public;
@@ -11,9 +12,9 @@ import std::io;
 // compute-written index buffer ordered by the index-input stage must match a
 // CPU-written one.
 
-const char[*] U16V_VERT_SPIRV = $embed("shaders/depth.vert.spv");
-const char[*] U16V_FRAG_SPIRV = $embed("shaders/depth.frag.spv");
-const char[*] U16V_WRITE_INDICES_SPIRV = $embed("shaders/write_indices.comp.spv");
+const char[*] U16V_VERT_SPIRV = depth::VERT_SPIRV;
+const char[*] U16V_FRAG_SPIRV = depth::FRAG_SPIRV;
+const char[*] U16V_WRITE_INDICES_SPIRV = write_indices::COMP_SPIRV;
 
 const uint U16V_RT = 16;
 const usz U16V_BYTES = U16V_RT * U16V_RT * 4;
@@ -50,8 +51,8 @@ fn gpu::Device u16v_device() {
 }
 
 fn gpu::PipelineHandle u16v_pipeline(gpu::Device* device) {
-    gpu::ShaderDesc vert = { .spirv = U16V_VERT_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc frag = { .spirv = U16V_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert = { .spirv = U16V_VERT_SPIRV[..], .entry_point = depth::VERT };
+    gpu::ShaderDesc frag = { .spirv = U16V_FRAG_SPIRV[..], .entry_point = depth::FRAG };
     gpu::Format[1] color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::GraphicsPipelineDesc desc = {
         .vertex_shader   = vert,
@@ -62,7 +63,7 @@ fn gpu::PipelineHandle u16v_pipeline(gpu::Device* device) {
 }
 
 fn gpu::PipelineHandle u16v_index_writer(gpu::Device* device) {
-    gpu::ShaderDesc shader = { .spirv = U16V_WRITE_INDICES_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc shader = { .spirv = U16V_WRITE_INDICES_SPIRV[..], .entry_point = write_indices::COMP };
     gpu::ComputePipelineDesc desc = { .shader = shader };
     return gpu::create_compute_pipeline(device, &desc)!!;
 }

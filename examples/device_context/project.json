@@ -1,7 +1,7 @@
 {
   "langrev": "1",
-  "dependency-search-paths": [ "../../..", "../../lib" ],
-  "dependencies": [ "gpu", "vk", "vma", "spvreflect" ],
+  "dependency-search-paths": [ "../../..", "../../lib", "../../lib/c3sl/lib" ],
+  "dependencies": [ "gpu", "vk", "vma", "spvreflect", "c3sl" ],
   "output": "build",
   "wincrt": "static",
   "targets": {

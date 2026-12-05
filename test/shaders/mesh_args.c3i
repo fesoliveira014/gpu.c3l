@@ -1,0 +1,9 @@
+module gpu_test;
+import gpu;
+
+struct MeshArgsRoot {
+    GpuAddress args_gpu;
+    GpuAddress count_gpu;
+    uint       count_value;
+    uint       _pad0;
+}

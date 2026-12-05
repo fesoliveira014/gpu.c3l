@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -6,8 +7,8 @@ import gpu::internal::vk @public;
 import vk;
 import std::io;
 
-const char[*] FETCH_STENCIL_SPIRV = $embed("shaders/fetch_stencil.comp.spv");
-const char[*] FETCH_STENCIL_FRAG_SPIRV = $embed("shaders/fetch_stencil.frag.spv");
+const char[*] FETCH_STENCIL_SPIRV = fetch_stencil::COMP_SPIRV;
+const char[*] FETCH_STENCIL_FRAG_SPIRV = fetch_stencil::FRAG_SPIRV;
 const usz ST_STENCIL_BYTES = DP_RT * DP_RT;
 
 fn gpu::PipelineHandle make_stencil_pipeline(gpu::Device* device, DepthCtx* ctx, gpu::Format format, bool with_color = true) {
@@ -305,7 +306,7 @@ fn void stencil_aspect_samples_through_the_heap() @test {
         with_color: false,
     );
     defer gpu::destroy_pipeline(&device, pipeline)!!;
-    gpu::ShaderDesc fetch_shader = { .spirv = FETCH_STENCIL_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc fetch_shader = { .spirv = FETCH_STENCIL_SPIRV[..], .entry_point = fetch_stencil::COMP };
     gpu::ComputePipelineDesc fetch_desc = { .shader = fetch_shader };
     gpu::PipelineHandle fetch = gpu::create_compute_pipeline(&device, &fetch_desc)!!;
     defer gpu::destroy_pipeline(&device, fetch)!!;
@@ -527,7 +528,7 @@ fn void stencil_aspect_fetches_in_fragment_stage() @test {
         with_color: false,
     );
     defer gpu::destroy_pipeline(&device, pipeline)!!;
-    gpu::ShaderDesc fetch_frag = { .spirv = FETCH_STENCIL_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc fetch_frag = { .spirv = FETCH_STENCIL_FRAG_SPIRV[..], .entry_point = fetch_stencil::FRAG };
     gpu::Format[1] uint_formats = { gpu::Format.R8_UINT };
     gpu::GraphicsPipelineDesc fetch_desc = {
         .vertex_shader   = ctx.vert,

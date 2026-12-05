@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
@@ -9,11 +10,11 @@ import std::io;
 // Headless (lavapipe): GPU-driven indirect execution. A compute pass builds
 // arguments through the root-pointer ABI and explicit barriers order access.
 
-const char[*] IND_VERT_SPIRV  = $embed("shaders/offscreen.vert.spv");
-const char[*] IND_FRAG_SPIRV  = $embed("shaders/offscreen.frag.spv");
-const char[*] IND_BUILD_SPIRV = $embed("shaders/build_indirect.comp.spv");
-const char[*] IND_DOUBLE_SPIRV = $embed("shaders/root_pointer.comp.spv");
-const char[*] IND_GENERATED_WORK_SPIRV = $embed("shaders/generated_work.comp.spv");
+const char[*] IND_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] IND_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] IND_BUILD_SPIRV = build_indirect::COMP_SPIRV;
+const char[*] IND_DOUBLE_SPIRV = root_pointer::COMP_SPIRV;
+const char[*] IND_GENERATED_WORK_SPIRV = generated_work::COMP_SPIRV;
 
 const uint IND_RT = 16;
 const usz IND_RT_BYTES = IND_RT * IND_RT * 4;
@@ -66,9 +67,9 @@ fn gpu::Device make_generated_work_device() {
    white pattern feeding the fragment heap path. *>
 fn IndDrawCtx make_ind_draw_ctx(gpu::Device* device) {
     IndDrawCtx ctx;
-    gpu::ShaderDesc vert_sd = { .spirv = IND_VERT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert_sd = { .spirv = IND_VERT_SPIRV[..], .entry_point = offscreen::VERT };
     gpu::ShaderDesc vert = vert_sd;
-    gpu::ShaderDesc frag_sd = { .spirv = IND_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc frag_sd = { .spirv = IND_FRAG_SPIRV[..], .entry_point = offscreen::FRAG };
     gpu::ShaderDesc frag = frag_sd;
 
     gpu::Format[1] pipeline_color_formats = {
@@ -194,7 +195,7 @@ fn bool distinct_graphics_compute_families(gpu::Device* device, ZString test_nam
 fn gpu::PipelineHandle make_cross_family_compute_pipeline(gpu::Device* device) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = IND_DOUBLE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -392,7 +393,7 @@ fn void compute_generated_indexed_indirect_draw() @test {
     )!!;
     defer destroy_test_attachment_view(&device, &target_view)!!;
 
-    gpu::ShaderDesc build_sd = { .spirv = IND_BUILD_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc build_sd = { .spirv = IND_BUILD_SPIRV[..], .entry_point = build_indirect::COMP };
     gpu::ShaderDesc build_shader = build_sd;
     gpu::ComputePipelineDesc build_desc = { .shader = build_shader };
     gpu::PipelineHandle build_pipeline = gpu::create_compute_pipeline(&device, &build_desc)!!;
@@ -647,7 +648,7 @@ fn void generated_work_executes_gpu_written_draws_and_dispatches() @test {
 
     gpu::ShaderDesc build_shader_desc = {
         .spirv       = IND_GENERATED_WORK_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = generated_work::COMP,
     };
     gpu::ShaderDesc build_shader = build_shader_desc;
     gpu::ComputePipelineDesc build_pipeline_desc = {
@@ -1325,13 +1326,13 @@ fn void indirect_dispatch_executes_gpu_counts() @test {
     gpu::Device device = make_ind_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc build_sd = { .spirv = IND_BUILD_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc build_sd = { .spirv = IND_BUILD_SPIRV[..], .entry_point = build_indirect::COMP };
     gpu::ShaderDesc build_shader = build_sd;
     gpu::ComputePipelineDesc build_desc = { .shader = build_shader };
     gpu::PipelineHandle build_pipeline = gpu::create_compute_pipeline(&device, &build_desc)!!;
     defer gpu::destroy_pipeline(&device, build_pipeline)!!;
 
-    gpu::ShaderDesc double_sd = { .spirv = IND_DOUBLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc double_sd = { .spirv = IND_DOUBLE_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc double_shader = double_sd;
     gpu::ComputePipelineDesc double_desc = { .shader = double_shader };
     gpu::PipelineHandle double_pipeline = gpu::create_compute_pipeline(&device, &double_desc)!!;

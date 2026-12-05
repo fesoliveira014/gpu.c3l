@@ -1,0 +1,13 @@
+module test_shader::bad_ray_query_binding;
+import c3sl, gpu, gpu::shader;
+
+AccelerationStructure[] bad_heap @Binding(0, 4);
+
+<* An acceleration structure heap at binding 4 of set 0, which the heap reflection test rejects. *>
+fn void comp(ComputePush{uint} push @Push) @Compute @LocalSize(1, 1, 1) {
+    if ((ulong)push.root.address == 0) return;
+    RayQuery query;
+    query.init(bad_heap[0], RayFlags.OPAQUE, 0xff, { 0.0f, 0.0f, 0.0f }, 0.0f, { 0.0f, 0.0f, 1.0f }, 1.0f);
+    while (query.proceed()) {}
+    push.root[0] = (uint)query.committed_type();
+}

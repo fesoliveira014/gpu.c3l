@@ -56,6 +56,15 @@ like `sample_count`, and the key folds negative zero into zero.
 Lavapipe advertises all three bits; that is a CPU driver, not a target
 adapter.
 
+`scalarBlockLayout`, `shaderBufferInt64Atomics`, and
+`shaderSharedInt64Atomics` are enabled when supported and reported through
+`DeviceCaps`. `ShaderDesc.needs_scalar_block_layout` is not pipeline
+identity: it changes no native state and only gates creation. The subgroup
+check compares the capabilities that the module declares with
+`VkPhysicalDeviceSubgroupProperties`. The 64-bit atomic check follows the
+pointer operand of each atomic instruction to its storage class
+(`VUID-RuntimeSpirv-None-06278` and `-06279`).
+
 ## Reasoning
 
 - `polygon_mode`: no workload variants. Making it dynamic keeps the capability

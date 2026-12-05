@@ -1,0 +1,15 @@
+module gpu_test;
+import gpu;
+
+struct RayQueryRoot {
+    AccelerationStructureIndex acceleration_structure_index;
+    uint                       _pad0;
+    GpuAddress                 output_gpu;
+}
+
+struct RayQueryResult {
+    uint  hit;
+    uint  instance_custom_index;
+    uint  primitive_index;
+    float distance;
+}

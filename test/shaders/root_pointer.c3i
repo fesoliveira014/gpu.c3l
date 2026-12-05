@@ -1,0 +1,13 @@
+module gpu_test;
+import gpu;
+
+const uint ROOT_POINTER_WORKGROUP = 64;
+
+struct ComputeRoot {
+    GpuAddress input_gpu;
+    GpuAddress output_gpu;
+    uint       count;
+    uint       _pad0;
+    uint       _pad1;
+    uint       _pad2;
+}

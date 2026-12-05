@@ -1,0 +1,10 @@
+module test_shader::write_indices;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+<* Writes `root.index_count` indices that repeat the two triangles of a quad. *>
+fn void comp(ComputePush{IndexWriteRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    IndexWriteRoot root = push.root.load();
+    GpuPtr{uint} indices = { root.indices_gpu };
+    uint[6] quad = { 0, 1, 2, 2, 1, 3 };
+    for (uint i = 0; i < root.index_count; i++) indices[i] = quad[i % 6];
+}

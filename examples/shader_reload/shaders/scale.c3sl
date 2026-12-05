@@ -1,0 +1,10 @@
+module shader_reload::scale_pass;
+import c3sl, shader_reload::scale;
+
+fn void compute(ScalePush push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(scale::GROUP_SIZE, 1, 1) {
+    ScaleRoot root = push.root.load();
+    if (id.x < root.count) {
+        root.output[id.x] = root.input[id.x] * 2.0f;
+    }
+}

@@ -1,0 +1,31 @@
+module gpu_test;
+import gpu;
+
+const uint TRACE_FUNCTIONAL_RESULT_CAPACITY = 5;
+const uint TRACE_FUNCTIONAL_LAUNCH_WIDTH_INDEX = 5;
+const uint TRACE_FUNCTIONAL_LAUNCH_HEIGHT_INDEX = 6;
+const uint TRACE_FUNCTIONAL_LAUNCH_DEPTH_INDEX = 7;
+const uint TRACE_FUNCTIONAL_INVOCATION_COUNT_INDEX = 8;
+
+struct TraceFunctionalRoot {
+    AccelerationStructureIndex acceleration_structure_index;
+    uint                       _pad0;
+    GpuAddress                 output_gpu;
+}
+
+struct TraceIndirectBuildRoot {
+    GpuAddress arguments_gpu;
+    GpuAddress arguments2_gpu;
+    GpuAddress ray_generation_record_address;
+    ulong      ray_generation_record_size;
+    GpuAddress miss_table_address;
+    ulong      miss_table_size;
+    ulong      miss_table_stride;
+    GpuAddress hit_table_address;
+    ulong      hit_table_size;
+    ulong      hit_table_stride;
+    GpuAddress callable_table_address;
+    ulong      callable_table_size;
+    ulong      callable_table_stride;
+    GpuAddress acceleration_structure_range_gpu;
+}

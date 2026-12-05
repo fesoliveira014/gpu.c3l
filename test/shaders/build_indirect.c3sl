@@ -1,0 +1,15 @@
+module test_shader::build_indirect;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn void comp(ComputePush{BuildRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    BuildRoot root = push.root.load();
+    GpuPtr{DrawIndexedIndirectCommand} indexed = { root.indexed_args_gpu };
+    indexed[0] = { root.index_count, 1, 0, 0, 0 };
+    indexed[1] = { root.index_count, 1, 0, 0, 0 };
+    GpuPtr{DrawIndirectCommand} plain = { root.plain_args_gpu };
+    plain[0] = { root.vertex_count, 1, 0, 0 };
+    GpuPtr{DispatchIndirectCommand} dispatch = { root.dispatch_args_gpu };
+    dispatch[0] = { root.dispatch_x, 1, 1 };
+    GpuPtr{uint} count = { root.count_gpu };
+    count[0] = root.count_value;
+}

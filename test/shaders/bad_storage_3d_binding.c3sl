@@ -1,0 +1,10 @@
+module test_shader::bad_storage_3d_binding;
+import c3sl;
+
+Sampler          heap_sampler       @Binding(0, 2);
+Texture3d{float} wrong_storage_type @Binding(0, 4);
+
+<* A sampled image at binding 4 of set 0, where the heap convention has storage 3D images. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    if (wrong_storage_type.sample_lod(heap_sampler, { 0.5f, 0.5f, 0.5f }, 0.0f).x > 2.0f) return;
+}

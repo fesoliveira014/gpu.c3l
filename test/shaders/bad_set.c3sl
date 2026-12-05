@@ -1,0 +1,9 @@
+module test_shader::bad_set;
+import c3sl;
+
+Texture2d{float} foreign_texture @Binding(1, 0);
+
+<* A binding in set 1, which the heap convention does not allow. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    if (foreign_texture.fetch({ 0, 0 }, 0).x > 2.0f) return;
+}

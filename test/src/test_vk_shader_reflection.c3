@@ -1,55 +1,43 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
 import gpu::internal::vk @public;
 import spvreflect;
 import vk;
+import c3sl;
 
 // Headless (lavapipe): pipeline-time reflection validation against the
 // heap convention. Fixtures come from test/shaders/ via scripts/build_shaders.py.
 
-const char[*] REFLECT_HEAP_SPIRV        = $embed("shaders/heap_write.comp.spv");
-const char[*] REFLECT_BUFFERS_SPIRV     = $embed("shaders/root_pointer.comp.spv");
-const char[*] REFLECT_BAD_SET_SPIRV     = $embed("shaders/bad_set.comp.spv");
+const char[*] REFLECT_HEAP_SPIRV        = heap_write::COMP_SPIRV;
+const char[*] REFLECT_BUFFERS_SPIRV     = root_pointer::COMP_SPIRV;
+const char[*] REFLECT_BAD_SET_SPIRV     = bad_set::COMP_SPIRV;
 const char[*] REFLECT_BAD_BINDING_SPIRV = $embed("shaders/bad_binding.comp.spv");
-const char[*] REFLECT_HEAP_DIMENSIONS_SPIRV =
-    $embed("shaders/heap_dimensions.comp.spv");
-const char[*] REFLECT_BAD_SAMPLED_3D_SPIRV =
-    $embed("shaders/bad_sampled_3d_binding.comp.spv");
-const char[*] REFLECT_BAD_STORAGE_3D_SPIRV =
-    $embed("shaders/bad_storage_3d_binding.comp.spv");
-const char[*] REFLECT_BAD_SAMPLED_CUBE_SPIRV =
-    $embed("shaders/bad_sampled_cube_binding.comp.spv");
-const char[*] REFLECT_BAD_UNKNOWN_HEAP_SPIRV =
-    $embed("shaders/bad_unknown_heap_binding.comp.spv");
-const char[*] REFLECT_RAY_QUERY_SPIRV =
-    $embed("shaders/ray_query_include.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_SET_SPIRV =
-    $embed("shaders/bad_ray_query_set.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_BINDING_SPIRV =
-    $embed("shaders/bad_ray_query_binding.comp.spv");
-const char[*] REFLECT_BAD_RAY_QUERY_TYPE_SPIRV =
-    $embed("shaders/bad_ray_query_type.comp.spv");
-const char[*] REFLECT_OVERSIZED_PUSH_SPIRV = $embed("shaders/oversized_push.comp.spv");
-const char[*] REFLECT_INLINE_ROOT_SPIRV = $embed("shaders/root_inline.comp.spv");
-const char[*] REFLECT_TINT_FRAG_SPIRV = $embed("shaders/tint.frag.spv");
-const char[*] REFLECT_PUSH_OVER_CAPACITY_SPIRV = $embed("shaders/push_over_capacity.comp.spv");
-const char[*] REFLECT_PUSH_HEADER_OVERLAP_SPIRV = $embed("shaders/push_header_overlap.vert.spv");
-const char[*] REFLECT_VERTEX_SPIRV      = $embed("shaders/offscreen.vert.spv");
-const char[*] REFLECT_FRAGMENT_SPIRV    = $embed("shaders/offscreen.frag.spv");
-const char[*] REFLECT_NO_PUSH_SPIRV     = $embed("shaders/no_push.comp.spv");
-const char[*] REFLECT_SIGNED_SPIRV      = $embed("shaders/root_signed.comp.spv");
-const char[*] REFLECT_U32_SPIRV         = $embed("shaders/root_u32.comp.spv");
-const char[*] REFLECT_FLOAT64_SPIRV     = $embed("shaders/root_float64.comp.spv");
-const char[*] REFLECT_VECTOR_SPIRV      = $embed("shaders/root_vector.comp.spv");
-const char[*] REFLECT_MATRIX_SPIRV      = $embed("shaders/root_matrix.comp.spv");
-const char[*] REFLECT_ARRAY_SPIRV       = $embed("shaders/root_array.comp.spv");
+const char[*] REFLECT_HEAP_DIMENSIONS_SPIRV = heap_dimensions::COMP_SPIRV;
+const char[*] REFLECT_BAD_SAMPLED_3D_SPIRV = bad_sampled_3d_binding::COMP_SPIRV;
+const char[*] REFLECT_BAD_STORAGE_3D_SPIRV = bad_storage_3d_binding::COMP_SPIRV;
+const char[*] REFLECT_BAD_SAMPLED_CUBE_SPIRV = bad_sampled_cube_binding::COMP_SPIRV;
+const char[*] REFLECT_BAD_UNKNOWN_HEAP_SPIRV = bad_unknown_heap_binding::COMP_SPIRV;
+const char[*] REFLECT_OVERSIZED_PUSH_SPIRV = oversized_push::COMP_SPIRV;
+const char[*] REFLECT_INLINE_ROOT_SPIRV = root_inline::COMP_SPIRV;
+const char[*] REFLECT_TINT_FRAG_SPIRV = tint::FRAG_SPIRV;
+const char[*] REFLECT_PUSH_OVER_CAPACITY_SPIRV = push_over_capacity::COMP_SPIRV;
+const char[*] REFLECT_PUSH_HEADER_OVERLAP_SPIRV = push_header_overlap::VERT_SPIRV;
+const char[*] REFLECT_VERTEX_SPIRV = offscreen::VERT_SPIRV;
+const char[*] REFLECT_FRAGMENT_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] REFLECT_NO_PUSH_SPIRV     = no_push::MAIN_SPIRV;
+const char[*] REFLECT_SIGNED_SPIRV      = root_signed::COMP_SPIRV;
+const char[*] REFLECT_U32_SPIRV         = root_u32::COMP_SPIRV;
+const char[*] REFLECT_FLOAT64_SPIRV     = root_float64::COMP_SPIRV;
+const char[*] REFLECT_VECTOR_SPIRV      = root_vector::COMP_SPIRV;
+const char[*] REFLECT_MATRIX_SPIRV      = root_matrix::COMP_SPIRV;
+const char[*] REFLECT_ARRAY_SPIRV       = root_array::COMP_SPIRV;
 const char[*] REFLECT_NESTED_SPIRV      = $embed("shaders/root_nested.comp.spv");
 const char[*] REFLECT_BOOL_SPIRV        = $embed("shaders/root_bool.comp.spv");
 const char[*] REFLECT_REF_SPIRV         = $embed("shaders/root_ref.comp.spv");
-const char[*] REFLECT_MEMBER_COUNT_SPIRV =
-    $embed("shaders/root_two_members.comp.spv");
+const char[*] REFLECT_MEMBER_COUNT_SPIRV = root_two_members::COMP_SPIRV;
 const char[*] REFLECT_WRONG_OFFSET_SPIRV =
     $embed("shaders/root_wrong_offset.comp.spv");
 const char[*] REFLECT_MULTIPLE_BLOCKS_SPIRV =
@@ -62,30 +50,7 @@ const char[*] REFLECT_GRAPHICS_SIZE_8_SPIRV =
     $embed("shaders/graphics_size_8.vert.spv");
 const char[*] REFLECT_GRAPHICS_SECOND_OFFSET_4_SPIRV =
     $embed("shaders/graphics_second_offset_4.vert.spv");
-const char[*] REFLECT_RENAMED_SPIRV     = $embed("shaders/root_renamed.comp.spv");
-const char[*] REFLECT_RAYGEN_SPIRV      = $embed("shaders/ray_stage.rgen.spv");
-const char[*] REFLECT_MISS_SPIRV        = $embed("shaders/ray_stage.rmiss.spv");
-const char[*] REFLECT_CLOSEST_HIT_SPIRV = $embed("shaders/ray_stage.rchit.spv");
-const char[*] REFLECT_ANY_HIT_SPIRV     = $embed("shaders/ray_stage.rahit.spv");
-const char[*] REFLECT_INTERSECTION_SPIRV =
-    $embed("shaders/ray_stage.rint.spv");
-const char[*] REFLECT_CALLABLE_SPIRV    = $embed("shaders/ray_stage.rcall.spv");
-const char[*] REFLECT_RAY_BAD_ROOT_SPIRV =
-    $embed("shaders/ray_bad_root.rgen.spv");
-const char[*] REFLECT_FUNCTIONAL_RAYGEN_SPIRV =
-    $embed("shaders/ray_trace_functional.rgen.spv");
-const char[*] REFLECT_FUNCTIONAL_PRIMARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_primary.rmiss.spv");
-const char[*] REFLECT_FUNCTIONAL_SECONDARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_secondary.rmiss.spv");
-const char[*] REFLECT_FUNCTIONAL_TRIANGLE_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_triangle.rchit.spv");
-const char[*] REFLECT_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rint.spv");
-const char[*] REFLECT_FUNCTIONAL_PROCEDURAL_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rchit.spv");
-const char[*] REFLECT_FUNCTIONAL_CALLABLE_SPIRV =
-    $embed("shaders/ray_trace_functional.rcall.spv");
+const char[*] REFLECT_RENAMED_SPIRV     = root_renamed::COMP_SPIRV;
 
 
 struct ShaderDiagnosticCapture {
@@ -187,10 +152,11 @@ fn void assert_root_mismatch_reported(
     char[] spirv,
     gpu::internal::ShaderRole role,
     ZString invariant,
+    ZString entry_point = "main",
 ) {
     gpu::ShaderDesc desc = {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
         .debug_name  = "root_mismatch",
     };
     vk::VkDeviceState* state =
@@ -261,6 +227,7 @@ fn void? check_fixture_root_abi(
 fn void? check_fixture_heap_convention(
     char[] spirv,
     bool acceleration_structures_enabled,
+    ZString entry_point = "main",
 ) {
     ulong[spvreflect::SHADER_MODULE_SIZE / 8] module_storage;
     spvreflect::ShaderModule* reflect_module =
@@ -275,7 +242,7 @@ fn void? check_fixture_heap_convention(
     defer reflect_module.destroy();
     vk::check_heap_convention(
         reflect_module,
-        "main",
+        entry_point,
         acceleration_structures_enabled,
     )!;
 }
@@ -318,6 +285,7 @@ fn void assert_fixture_root_block_shape(
     char[] spirv,
     uint expected_size,
     uint expected_members,
+    ZString entry_point,
 ) {
     ulong[spvreflect::SHADER_MODULE_SIZE / 8] module_storage;
     spvreflect::ShaderModule* reflect_module =
@@ -331,14 +299,14 @@ fn void assert_fixture_root_block_shape(
     defer reflect_module.destroy();
     uint count = 0;
     assert(reflect_module.enumerate_entry_point_push_constant_blocks(
-        "main",
+        entry_point,
         &count,
         null,
     ) == spvreflect::ReflectResult.RESULT_SUCCESS && count == 1,
         "the member-count fixture must contain one push block");
     spvreflect::BlockVariable*[1] blocks;
     assert(reflect_module.enumerate_entry_point_push_constant_blocks(
-        "main",
+        entry_point,
         &count,
         &blocks[0],
     ) == spvreflect::ReflectResult.RESULT_SUCCESS,
@@ -353,10 +321,11 @@ fn void assert_reflected_shader_rejected(
     char[] spirv,
     gpu::internal::ShaderRole role,
     ZString message,
+    ZString entry_point = "main",
 ) {
     gpu::ShaderDesc desc = {
         .spirv       = spirv,
-        .entry_point = "main",
+        .entry_point = entry_point,
     };
     vk::VkDeviceState* state =
         gpu::internal::device_slots[device.index].data.state;
@@ -385,7 +354,7 @@ fn void heap_conforming_shader_accepted() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_HEAP_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_HEAP_SPIRV[..], .entry_point = heap_write::COMP,
     };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
@@ -398,7 +367,7 @@ fn void dimensional_heap_bindings_are_validated() @test {
 
     gpu::ShaderDesc valid = {
         .spirv       = REFLECT_HEAP_DIMENSIONS_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_dimensions::COMP,
     };
     gpu::PipelineHandle pipeline =
         create_reflection_compute_pipeline(&device, &valid)!!;
@@ -407,49 +376,53 @@ fn void dimensional_heap_bindings_are_validated() @test {
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_BAD_SAMPLED_3D_SPIRV[..],
-        entry_point: "main",
+        entry_point: bad_sampled_3d_binding::COMP,
         message:     "binding 3 rejects a storage image",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_BAD_STORAGE_3D_SPIRV[..],
-        entry_point: "main",
+        entry_point: bad_storage_3d_binding::COMP,
         message:     "binding 4 rejects a sampled image",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_BAD_SAMPLED_CUBE_SPIRV[..],
-        entry_point: "main",
+        entry_point: bad_sampled_cube_binding::COMP,
         message:     "binding 6 rejects a storage image",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_BAD_UNKNOWN_HEAP_SPIRV[..],
-        entry_point: "main",
+        entry_point: bad_unknown_heap_binding::COMP,
         message:     "an unknown set-0 heap binding is rejected",
     );
 }
 
 fn void ray_query_heap_reflection_distinguishes_feature_and_abi_faults() @test {
-    check_fixture_heap_convention(REFLECT_RAY_QUERY_SPIRV[..], true)!!;
+    check_fixture_heap_convention(ray_query_include::COMP_SPIRV[..], true, ray_query_include::COMP)!!;
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_RAY_QUERY_SPIRV[..],
+        ray_query_include::COMP_SPIRV[..],
         false,
+        ray_query_include::COMP,
     )) == gpu::UNSUPPORTED_FEATURE,
         "a conforming binding-5 interface requires device opt-in");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_SET_SPIRV[..],
+        bad_ray_query_set::COMP_SPIRV[..],
         true,
+        bad_ray_query_set::COMP,
     )) == gpu::SHADER_INVALID,
         "an acceleration structure outside set zero is invalid");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_BINDING_SPIRV[..],
+        bad_ray_query_binding::COMP_SPIRV[..],
         true,
+        bad_ray_query_binding::COMP,
     )) == gpu::SHADER_INVALID,
         "an acceleration structure outside binding five is invalid");
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_BAD_RAY_QUERY_TYPE_SPIRV[..],
+        bad_ray_query_type::COMP_SPIRV[..],
         true,
+        bad_ray_query_type::COMP,
     )) == gpu::SHADER_INVALID,
         "binding five rejects non-acceleration-structure descriptors");
 }
@@ -458,7 +431,7 @@ fn void null_entry_point_defaults_to_main() @test {
     gpu::Device device = make_reflection_test_device();
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_BUFFERS_SPIRV[..],
+        .spirv = REFLECT_NO_PUSH_SPIRV[..],
     };
     gpu::PipelineHandle pipeline =
         create_reflection_compute_pipeline(&device, &desc)!!;
@@ -470,7 +443,7 @@ fn void buffers_only_shader_accepted() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_BUFFERS_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_BUFFERS_SPIRV[..], .entry_point = root_pointer::COMP,
     };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
@@ -482,7 +455,7 @@ fn void shader_without_push_block_accepted() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_NO_PUSH_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_NO_PUSH_SPIRV[..], .entry_point = no_push::MAIN,
     };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
@@ -496,37 +469,37 @@ fn void malformed_root_member_shapes_rejected() @test {
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_SIGNED_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_signed::COMP,
         message:     "a signed 64-bit root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_U32_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_u32::COMP,
         message:     "a 32-bit root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_FLOAT64_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_float64::COMP,
         message:     "a 64-bit floating root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_VECTOR_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_vector::COMP,
         message:     "a vector root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_MATRIX_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_matrix::COMP,
         message:     "a matrix root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_ARRAY_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_array::COMP,
         message:     "an array root member faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
@@ -556,14 +529,15 @@ fn void malformed_root_member_shapes_rejected() @test {
         message:     "a buffer-reference root member faults SHADER_INVALID",
     );
     assert_fixture_root_block_shape(
-        REFLECT_MEMBER_COUNT_SPIRV[..],
-        8,
-        2,
+        spirv:            REFLECT_MEMBER_COUNT_SPIRV[..],
+        expected_size:    8,
+        expected_members: 2,
+        entry_point:      root_two_members::COMP,
     );
     assert_shader_interface_rejected(
         device:      &device,
         spirv:       REFLECT_MEMBER_COUNT_SPIRV[..],
-        entry_point: "main",
+        entry_point: root_two_members::COMP,
         message:     "an exact-size two-member root faults SHADER_INVALID",
     );
     assert_shader_interface_rejected(
@@ -610,27 +584,28 @@ fn void exact_compute_vertex_and_fragment_roots_accepted() @test {
     check_fixture_root_abi(
         spirv:       REFLECT_BUFFERS_SPIRV[..],
         role:        gpu::internal::ShaderRole.COMPUTE,
-        entry_point: "main",
+        entry_point: root_pointer::COMP,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_VERTEX_SPIRV[..],
         role:        gpu::internal::ShaderRole.VERTEX,
-        entry_point: "main",
+        entry_point: offscreen::VERT,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_FRAGMENT_SPIRV[..],
         role:        gpu::internal::ShaderRole.FRAGMENT,
-        entry_point: "main",
+        entry_point: offscreen::FRAG,
     )!!;
     check_fixture_root_abi(
         spirv:       REFLECT_RENAMED_SPIRV[..],
         role:        gpu::internal::ShaderRole.COMPUTE,
-        entry_point: "main",
+        entry_point: root_renamed::COMP,
     )!!;
 }
 
 fn void assert_ray_tracing_stage_fixture(
     char[]                    fixture,
+    ZString                   entry_point,
     gpu::internal::ShaderRole role,
     vk::ShaderStageFlagBits   native_stage,
 ) {
@@ -643,7 +618,7 @@ fn void assert_ray_tracing_stage_fixture(
         reflect_module,
     ) == spvreflect::ReflectResult.RESULT_SUCCESS);
     defer reflect_module.destroy();
-    spvreflect::EntryPoint* entry = reflect_module.get_entry_point("main");
+    spvreflect::EntryPoint* entry = reflect_module.get_entry_point(entry_point);
     assert(entry != null);
     gpu::internal::ShaderRole reflected_role =
         vk::shader_role_from_spv(entry.stage())!!;
@@ -651,17 +626,20 @@ fn void assert_ray_tracing_stage_fixture(
         vk::shader_role_to_vk(role)!!;
     assert(reflected_role == role);
     assert(reflected_native_stage == native_stage);
-    vk::check_root_push_abi(reflect_module, "main", role)!!;
+    vk::check_root_push_abi(reflect_module, entry_point, role)!!;
 }
 
 fn void all_ray_tracing_stages_reflect_their_exact_roles_and_root() @test {
     char[][] fixtures = {
-        REFLECT_RAYGEN_SPIRV[..],
-        REFLECT_MISS_SPIRV[..],
-        REFLECT_CLOSEST_HIT_SPIRV[..],
-        REFLECT_ANY_HIT_SPIRV[..],
-        REFLECT_INTERSECTION_SPIRV[..],
-        REFLECT_CALLABLE_SPIRV[..],
+        ray_stage::RGEN_SPIRV[..],
+        ray_stage::RMISS_SPIRV[..],
+        ray_stage::RCHIT_SPIRV[..],
+        ray_stage::RAHIT_SPIRV[..],
+        ray_stage::RINT_SPIRV[..],
+        ray_stage::RCALL_SPIRV[..],
+    };
+    ZString[] entry_points = {
+        ray_stage::RGEN, ray_stage::RMISS, ray_stage::RCHIT, ray_stage::RAHIT, ray_stage::RINT, ray_stage::RCALL,
     };
     gpu::internal::ShaderRole[] roles = {
         gpu::internal::ShaderRole.RAY_GENERATION,
@@ -683,6 +661,7 @@ fn void all_ray_tracing_stages_reflect_their_exact_roles_and_root() @test {
     foreach (index, fixture : fixtures) {
         assert_ray_tracing_stage_fixture(
             fixture:      fixture,
+            entry_point:  entry_points[index],
             role:         roles[index],
             native_stage: native_stages[index],
         );
@@ -694,34 +673,44 @@ fn void ray_tracing_stage_mismatch_and_root_mismatch_are_rejected() @test {
     defer destroy_test_device(&device)!!;
     assert_reflected_shader_rejected(
         device:      &device,
-        spirv:       REFLECT_RAYGEN_SPIRV[..],
+        spirv:       ray_stage::RGEN_SPIRV[..],
         role:        gpu::internal::ShaderRole.COMPUTE,
         message:     "ray generation cannot satisfy a compute field",
     );
     assert(@catch(check_fixture_root_abi(
-        spirv:       REFLECT_RAY_BAD_ROOT_SPIRV[..],
+        spirv:       ray_bad_root::RGEN_SPIRV[..],
         role:        gpu::internal::ShaderRole.RAY_GENERATION,
-        entry_point: "main",
+        entry_point: ray_bad_root::RGEN,
     )) == gpu::SHADER_INVALID);
 }
 
 fn void ray_tracing_binding_five_requires_only_shared_acceleration_structures() @test {
-    check_fixture_heap_convention(REFLECT_RAYGEN_SPIRV[..], true)!!;
+    check_fixture_heap_convention(ray_stage::RGEN_SPIRV[..], true, ray_stage::RGEN)!!;
     assert(@catch(check_fixture_heap_convention(
-        REFLECT_RAYGEN_SPIRV[..],
+        ray_stage::RGEN_SPIRV[..],
         false,
+        ray_stage::RGEN,
     )) == gpu::UNSUPPORTED_FEATURE);
 }
 
 fn void functional_ray_tracing_fixtures_pin_roles_root_heap_and_entry() @test {
     char[][] fixtures = {
-        REFLECT_FUNCTIONAL_RAYGEN_SPIRV[..],
-        REFLECT_FUNCTIONAL_PRIMARY_MISS_SPIRV[..],
-        REFLECT_FUNCTIONAL_SECONDARY_MISS_SPIRV[..],
-        REFLECT_FUNCTIONAL_TRIANGLE_HIT_SPIRV[..],
-        REFLECT_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV[..],
-        REFLECT_FUNCTIONAL_PROCEDURAL_HIT_SPIRV[..],
-        REFLECT_FUNCTIONAL_CALLABLE_SPIRV[..],
+        ray_trace_functional::RGEN_SPIRV[..],
+        ray_trace_functional::PRIMARY_MISS_SPIRV[..],
+        ray_trace_functional::SECONDARY_MISS_SPIRV[..],
+        ray_trace_functional::TRIANGLE_HIT_SPIRV[..],
+        ray_trace_functional::PROCEDURAL_INTERSECTION_SPIRV[..],
+        ray_trace_functional::PROCEDURAL_HIT_SPIRV[..],
+        ray_trace_functional::RCALL_SPIRV[..],
+    };
+    ZString[] entry_points = {
+        ray_trace_functional::RGEN,
+        ray_trace_functional::PRIMARY_MISS,
+        ray_trace_functional::SECONDARY_MISS,
+        ray_trace_functional::TRIANGLE_HIT,
+        ray_trace_functional::PROCEDURAL_INTERSECTION,
+        ray_trace_functional::PROCEDURAL_HIT,
+        ray_trace_functional::RCALL,
     };
     gpu::internal::ShaderRole[] roles = {
         gpu::internal::ShaderRole.RAY_GENERATION,
@@ -745,10 +734,11 @@ fn void functional_ray_tracing_fixtures_pin_roles_root_heap_and_entry() @test {
     foreach (index, fixture : fixtures) {
         assert_ray_tracing_stage_fixture(
             fixture:      fixture,
+            entry_point:  entry_points[index],
             role:         roles[index],
             native_stage: stages[index],
         );
-        check_fixture_heap_convention(fixture, true)!!;
+        check_fixture_heap_convention(fixture, true, entry_points[index])!!;
         assert(@catch(check_fixture_root_abi(
             spirv:       fixture,
             role:        roles[index],
@@ -797,7 +787,7 @@ fn void foreign_set_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_BAD_SET_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_BAD_SET_SPIRV[..], .entry_point = bad_set::COMP,
     };
     fault set_fault = @catch(create_reflection_compute_pipeline(&device, &desc));
     assert(set_fault == gpu::SHADER_INVALID, "a set-1 binding faults SHADER_INVALID");
@@ -831,7 +821,7 @@ fn void reflected_stage_mismatch_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_VERTEX_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_VERTEX_SPIRV[..], .entry_point = offscreen::VERT,
     };
     fault stage_fault = @catch(create_reflection_compute_pipeline(&device, &desc));
     assert(stage_fault == gpu::SHADER_INVALID,
@@ -843,10 +833,11 @@ fn void vertex_module_reflected_as_fragment_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     assert_reflected_shader_rejected(
-        device:  &device,
-        spirv:   REFLECT_VERTEX_SPIRV[..],
-        role:    gpu::internal::ShaderRole.FRAGMENT,
-        message: "a vertex module declared as fragment faults SHADER_INVALID",
+        device:      &device,
+        spirv:       REFLECT_VERTEX_SPIRV[..],
+        role:        gpu::internal::ShaderRole.FRAGMENT,
+        message:     "a vertex module declared as fragment faults SHADER_INVALID",
+        entry_point: offscreen::VERT,
     );
 }
 
@@ -855,10 +846,11 @@ fn void fragment_module_reflected_as_vertex_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     assert_reflected_shader_rejected(
-        device:  &device,
-        spirv:   REFLECT_FRAGMENT_SPIRV[..],
-        role:    gpu::internal::ShaderRole.VERTEX,
-        message: "a fragment module declared as vertex faults SHADER_INVALID",
+        device:      &device,
+        spirv:       REFLECT_FRAGMENT_SPIRV[..],
+        role:        gpu::internal::ShaderRole.VERTEX,
+        message:     "a fragment module declared as vertex faults SHADER_INVALID",
+        entry_point: offscreen::FRAG,
     );
 }
 
@@ -867,7 +859,7 @@ fn void oversized_push_constant_rejected() @test {
     defer destroy_test_device(&device)!!;
 
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_OVERSIZED_PUSH_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_OVERSIZED_PUSH_SPIRV[..], .entry_point = oversized_push::COMP,
     };
     fault push_fault = @catch(create_reflection_compute_pipeline(&device, &desc));
     assert(push_fault == gpu::SHADER_INVALID,
@@ -900,7 +892,7 @@ fn void shader_contract_rejections_report_exact_context() @test {
 
     gpu::ShaderDesc wrong_role = {
         .spirv = REFLECT_VERTEX_SPIRV[..],
-        .entry_point = "main", .debug_name = "wrong_role_shader",
+        .entry_point = offscreen::VERT, .debug_name = "wrong_role_shader",
     };
     before = capture.calls;
     fault role_fault = @catch(create_reflection_compute_pipeline(&device, &wrong_role));
@@ -917,7 +909,7 @@ fn void shader_contract_rejections_report_exact_context() @test {
 
     gpu::ShaderDesc bad_abi = {
         .spirv = REFLECT_OVERSIZED_PUSH_SPIRV[..],
-        .entry_point = "main", .debug_name = "bad_abi_shader",
+        .entry_point = oversized_push::COMP, .debug_name = "bad_abi_shader",
     };
     before = capture.calls;
     fault abi_fault = @catch(create_reflection_compute_pipeline(&device, &bad_abi));
@@ -939,7 +931,7 @@ fn void missing_aligned_shader_storage_reports_exact_context() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc desc = {
         .spirv       = REFLECT_HEAP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
         .debug_name  = "missing_aligned_storage",
     };
     vk::VkDeviceState* state =
@@ -995,11 +987,12 @@ fn void root_mismatch_diagnostics_identify_properties() @test {
         invariant: "selected-entry push block offset must be zero",
     );
     assert_root_mismatch_reported(
-        device:    &device,
-        capture:   &capture,
-        spirv:     REFLECT_MEMBER_COUNT_SPIRV[..],
-        role:      gpu::internal::ShaderRole.COMPUTE,
-        invariant: "selected-entry push member size must match the root ABI",
+        device:      &device,
+        capture:     &capture,
+        spirv:       REFLECT_MEMBER_COUNT_SPIRV[..],
+        role:        gpu::internal::ShaderRole.COMPUTE,
+        invariant:   "selected-entry push member size must match the root ABI",
+        entry_point: root_two_members::COMP,
     );
     assert_root_mismatch_reported(
         device:    &device,
@@ -1009,18 +1002,20 @@ fn void root_mismatch_diagnostics_identify_properties() @test {
         invariant: "selected-entry push header members must match the root ABI and inline members must start at or after the root header",
     );
     assert_root_mismatch_reported(
-        device:    &device,
-        capture:   &capture,
-        spirv:     REFLECT_SIGNED_SPIRV[..],
-        role:      gpu::internal::ShaderRole.COMPUTE,
-        invariant: "selected-entry push member signedness must match the root ABI",
+        device:      &device,
+        capture:     &capture,
+        spirv:       REFLECT_SIGNED_SPIRV[..],
+        role:        gpu::internal::ShaderRole.COMPUTE,
+        invariant:   "selected-entry push member signedness must match the root ABI",
+        entry_point: root_signed::COMP,
     );
     assert_root_mismatch_reported(
-        device:    &device,
-        capture:   &capture,
-        spirv:     REFLECT_FLOAT64_SPIRV[..],
-        role:      gpu::internal::ShaderRole.COMPUTE,
-        invariant: "selected-entry push member scalar kind must match the root ABI",
+        device:      &device,
+        capture:     &capture,
+        spirv:       REFLECT_FLOAT64_SPIRV[..],
+        role:        gpu::internal::ShaderRole.COMPUTE,
+        invariant:   "selected-entry push member scalar kind must match the root ABI",
+        entry_point: root_float64::COMP,
     );
     assert_root_mismatch_reported(
         device:    &device,
@@ -1037,7 +1032,7 @@ fn void wrong_pipeline_shader_context_reports_borrowed_input_once() @test {
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc vertex_desc = {
         .spirv = REFLECT_VERTEX_SPIRV[..],
-        .entry_point = "main", .debug_name = "vertex_in_compute",
+        .entry_point = offscreen::VERT, .debug_name = "vertex_in_compute",
     };
     gpu::ShaderDesc vertex = vertex_desc;
     gpu::ComputePipelineDesc pipeline_desc = { .shader = vertex };
@@ -1080,16 +1075,16 @@ fn void header_prefixed_push_blocks_accepted() @test {
     check_fixture_root_abi(
         REFLECT_INLINE_ROOT_SPIRV[..],
         gpu::internal::ShaderRole.COMPUTE,
-        "main",
+        root_inline::COMP,
     )!!;
     check_fixture_root_abi(
         REFLECT_TINT_FRAG_SPIRV[..],
         gpu::internal::ShaderRole.FRAGMENT,
-        "main",
+        tint::FRAG,
     )!!;
     gpu::Device device = make_reflection_test_device();
     defer destroy_test_device(&device)!!;
-    gpu::ShaderDesc desc = { .spirv = REFLECT_INLINE_ROOT_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc desc = { .spirv = REFLECT_INLINE_ROOT_SPIRV[..], .entry_point = root_inline::COMP };
     gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
     gpu::destroy_pipeline(&device, pipeline)!!;
 }
@@ -1099,7 +1094,7 @@ fn void push_block_over_capacity_rejected() @test {
     gpu::Device device = make_diagnostic_reflection_test_device(&capture);
     defer destroy_test_device(&device)!!;
     gpu::ShaderDesc desc = {
-        .spirv = REFLECT_PUSH_OVER_CAPACITY_SPIRV[..], .entry_point = "main",
+        .spirv = REFLECT_PUSH_OVER_CAPACITY_SPIRV[..], .entry_point = push_over_capacity::COMP,
     };
     uint before = capture.calls;
     fault push_fault = @catch(create_reflection_compute_pipeline(&device, &desc));
@@ -1119,12 +1114,143 @@ fn void push_member_inside_header_rejected() @test {
     fault overlap = @catch(check_fixture_root_abi(
         REFLECT_PUSH_HEADER_OVERLAP_SPIRV[..],
         gpu::internal::ShaderRole.VERTEX,
-        "main",
+        push_header_overlap::VERT,
     ));
     assert(overlap == gpu::SHADER_INVALID, "a member between the two graphics roots faults SHADER_INVALID");
     check_fixture_root_abi(
         REFLECT_INLINE_ROOT_SPIRV[..],
         gpu::internal::ShaderRole.COMPUTE,
-        "main",
+        root_inline::COMP,
     )!!;
+}
+
+struct ReflectionFixture {
+    char[] spirv;
+    gpu::internal::ShaderRole role;
+    ZString entry_point;
+    c3sl::EntryReflection* reflection;
+}
+
+<* The first difference between the reflection data of a fixture and its
+   SPIR-V, or null, as pipeline creation finds it. No device. *>
+fn ZString fixture_reflection_mismatch(ReflectionFixture* fixture, c3sl::EntryReflection* reflection) {
+    ulong[spvreflect::SHADER_MODULE_SIZE / 8] module_storage;
+    spvreflect::ShaderModule* reflect_module = (spvreflect::ShaderModule*)&module_storage;
+    assert(spvreflect::create_shader_module(fixture.spirv.len, fixture.spirv.ptr, reflect_module)
+        == spvreflect::ReflectResult.RESULT_SUCCESS);
+    defer reflect_module.destroy();
+    uint push_block_size;
+    RootAbiMismatch root = vk::root_push_abi_mismatch(
+        reflect_module: reflect_module,
+        entry_point:    fixture.entry_point,
+        role:           fixture.role,
+        block_size_out: &push_block_size,
+    );
+    assert(root == RootAbiMismatch.NONE, "%s has a valid root", fixture.entry_point);
+    uint[] words = mem::talloc_array(uint, fixture.spirv.len / uint::size);
+    mem::copy(words.ptr, fixture.spirv.ptr, fixture.spirv.len);
+    return vk::entry_reflection_mismatch(
+        reflection:      reflection,
+        role:            fixture.role,
+        reflect_module:  reflect_module,
+        entry_point:     fixture.entry_point,
+        push_block_size: push_block_size,
+        words:           words,
+    );
+}
+
+fn void c3sl_reflection_data_matches_the_spirv_of_every_stage() @test {
+    ReflectionFixture[] fixtures = {
+        { root_pointer::COMP_SPIRV[..], COMPUTE, root_pointer::COMP, &root_pointer::COMP_REFLECTION },
+        { root_inline::COMP_SPIRV[..], COMPUTE, root_inline::COMP, &root_inline::COMP_REFLECTION },
+        { no_push::MAIN_SPIRV[..], COMPUTE, no_push::MAIN, &no_push::MAIN_REFLECTION },
+        { heap_write::COMP_SPIRV[..], COMPUTE, heap_write::COMP, &heap_write::COMP_REFLECTION },
+        { heap_dimensions::COMP_SPIRV[..], COMPUTE, heap_dimensions::COMP, &heap_dimensions::COMP_REFLECTION },
+        { heap_sample::COMP_SPIRV[..], COMPUTE, heap_sample::COMP, &heap_sample::COMP_REFLECTION },
+        { heap_cube_sample::COMP_SPIRV[..], COMPUTE, heap_cube_sample::COMP, &heap_cube_sample::COMP_REFLECTION },
+        { heap_volume_write::COMP_SPIRV[..], COMPUTE, heap_volume_write::COMP, &heap_volume_write::COMP_REFLECTION },
+        { multisample_fetch::COMP_SPIRV[..], COMPUTE, multisample_fetch::COMP, &multisample_fetch::COMP_REFLECTION },
+        { ray_query_triangle::COMP_SPIRV[..], COMPUTE, ray_query_triangle::COMP, &ray_query_triangle::COMP_REFLECTION },
+        { optional_features::SHARED_COUNT_SPIRV[..], COMPUTE, optional_features::SHARED_COUNT,
+            &optional_features::SHARED_COUNT_REFLECTION },
+        { write_indices::COMP_SPIRV[..], COMPUTE, write_indices::COMP, &write_indices::COMP_REFLECTION },
+        { offscreen::VERT_SPIRV[..], VERTEX, offscreen::VERT, &offscreen::VERT_REFLECTION },
+        { offscreen::FRAG_SPIRV[..], FRAGMENT, offscreen::FRAG, &offscreen::FRAG_REFLECTION },
+        { tint::FRAG_SPIRV[..], FRAGMENT, tint::FRAG, &tint::FRAG_REFLECTION },
+        { fetch_stencil::FRAG_SPIRV[..], FRAGMENT, fetch_stencil::FRAG, &fetch_stencil::FRAG_REFLECTION },
+        { sample_id::FRAG_SPIRV[..], FRAGMENT, sample_id::FRAG, &sample_id::FRAG_REFLECTION },
+        { meshlet::TASK_SPIRV[..], TASK, meshlet::TASK, &meshlet::TASK_REFLECTION },
+        { meshlet::MESH_SPIRV[..], MESH, meshlet::MESH, &meshlet::MESH_REFLECTION },
+        { ray_stage::RGEN_SPIRV[..], RAY_GENERATION, ray_stage::RGEN, &ray_stage::RGEN_REFLECTION },
+        { ray_stage::RMISS_SPIRV[..], MISS, ray_stage::RMISS, &ray_stage::RMISS_REFLECTION },
+        { ray_stage::RCHIT_SPIRV[..], CLOSEST_HIT, ray_stage::RCHIT, &ray_stage::RCHIT_REFLECTION },
+        { ray_stage::RAHIT_SPIRV[..], ANY_HIT, ray_stage::RAHIT, &ray_stage::RAHIT_REFLECTION },
+        { ray_stage::RINT_SPIRV[..], INTERSECTION, ray_stage::RINT, &ray_stage::RINT_REFLECTION },
+        { ray_stage::RCALL_SPIRV[..], CALLABLE, ray_stage::RCALL, &ray_stage::RCALL_REFLECTION },
+    };
+    foreach (&fixture : fixtures) {
+        ZString mismatch = fixture_reflection_mismatch(fixture, fixture.reflection);
+        assert(mismatch == null, "%s of role %s: %s", fixture.entry_point, fixture.role, mismatch);
+    }
+}
+
+fn void c3sl_reflection_data_that_differs_from_the_spirv_is_found() @test {
+    ReflectionFixture heap = {
+        heap_sample::COMP_SPIRV[..], COMPUTE, heap_sample::COMP, &heap_sample::COMP_REFLECTION,
+    };
+    c3sl::EntryReflection changed = heap_sample::COMP_REFLECTION;
+    changed.stage = 0x1;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("stage"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.local_size[1] += 1;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("workgroup size"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.push_size += 8;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("push block size"));
+    changed = heap_sample::COMP_REFLECTION;
+    changed.bindings = changed.bindings[1..];
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("bindings"));
+    c3sl::ReflectedBinding[] retyped = mem::talloc_array(c3sl::ReflectedBinding, changed.bindings.len + 1);
+    retyped[..] = heap_sample::COMP_REFLECTION.bindings[..];
+    retyped[0].descriptor_type = 3;
+    changed.bindings = retyped;
+    assert(fixture_reflection_mismatch(&heap, &changed).str_view().contains("bindings"));
+}
+
+fn void pipeline_creation_reads_the_reflection_data() @test {
+    ShaderDiagnosticCapture capture;
+    gpu::Device device = make_diagnostic_reflection_test_device(&capture);
+    defer destroy_test_device(&device)!!;
+    gpu::ShaderDesc desc = {
+        .spirv       = heap_sample::COMP_SPIRV[..],
+        .entry_point = heap_sample::COMP,
+        .reflection  = &heap_sample::COMP_REFLECTION,
+    };
+    gpu::PipelineHandle pipeline = create_reflection_compute_pipeline(&device, &desc)!!;
+    gpu::destroy_pipeline(&device, pipeline)!!;
+
+    c3sl::EntryReflection changed = heap_sample::COMP_REFLECTION;
+    changed.push_size = 16;
+    desc.reflection = &changed;
+    uint before = capture.calls;
+    fault returned = @catch(create_reflection_compute_pipeline(&device, &desc));
+    assert(returned == gpu::SHADER_INVALID, "reflection data that differs from the SPIR-V faults SHADER_INVALID");
+    assert_shader_rejection(
+        capture:       &capture,
+        before:        before,
+        returned:      returned,
+        operation:     "create_compute_pipeline",
+        field:         "ComputePipelineDesc.shader",
+        invariant:     "reflection push block size must match the SPIR-V",
+        resource_kind: gpu::DebugResourceKind.SHADER,
+    );
+
+    vk::VkDeviceState* state = cache_test_state(&device);
+    bool scalar_block_layout = state.caps.scalar_block_layout;
+    state.caps.scalar_block_layout = false;
+    changed = heap_sample::COMP_REFLECTION;
+    changed.needs_scalar_block_layout = true;
+    assert(@catch(create_reflection_compute_pipeline(&device, &desc)) == gpu::UNSUPPORTED_FEATURE,
+        "needs_scalar_block_layout of the reflection data needs DeviceCaps.scalar_block_layout");
+    state.caps.scalar_block_layout = scalar_block_layout;
 }

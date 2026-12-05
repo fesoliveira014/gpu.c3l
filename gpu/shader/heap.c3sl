@@ -1,0 +1,135 @@
+<* The descriptor heap of gpu/internal/vk/descriptor_heap.c3 and its access functions.
+   A TextureIndex or SamplerIndex value is the heap slot plus one. *>
+module gpu::shader;
+import c3sl, gpu;
+
+Texture2d{float}[]      texture_heap                @Binding(0, 0);
+Image2d{float}[]        storage_heap                @Binding(0, 1);
+Sampler[]               sampler_heap                @Binding(0, 2);
+Texture3d{float}[]      texture_3d_heap             @Binding(0, 3);
+Image3d{float}[]        storage_3d_heap             @Binding(0, 4);
+AccelerationStructure[] acceleration_structure_heap @Binding(0, 5);
+TextureCube{float}[]    texture_cube_heap           @Binding(0, 6);
+// Integer and multisample views of binding 0.
+Texture2d{uint}[]       utexture_heap               @Binding(0, 0);
+Texture2dMs{float}[]    texture_ms_heap             @Binding(0, 0);
+Texture2dMs{uint}[]     utexture_ms_heap            @Binding(0, 0);
+
+fn uint slot(uint index) => index - 1;
+
+<* A depth texture gives its depth in `.x`. *>
+fn float[<4>] fetch(TextureIndex texture, int[<2>] texel, int lod) {
+    return texture_heap[slot(texture.value)].fetch(texel, lod);
+}
+
+fn uint fetch_uint(TextureIndex texture, int[<2>] texel, int lod) {
+    return utexture_heap[slot(texture.value)].fetch(texel, lod).x;
+}
+
+<* A depth texture gives its depth in `.x`. *>
+fn float[<4>] fetch_ms(TextureIndex texture, int[<2>] texel, int sample_index) {
+    return texture_ms_heap[slot(texture.value)].fetch(texel, sample_index);
+}
+
+fn uint fetch_ms_uint(TextureIndex texture, int[<2>] texel, int sample_index) {
+    return utexture_ms_heap[slot(texture.value)].fetch(texel, sample_index).x;
+}
+
+<* Sample at level 0. Any stage. *>
+fn float[<4>] sample_2d(TextureIndex texture, SamplerIndex sampler, float[<2>] uv) {
+    return texture_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], uv, 0.0f);
+}
+
+<* Fragment stage only. *>
+fn float[<4>] sample_2d_implicit(TextureIndex texture, SamplerIndex sampler, float[<2>] uv) {
+    return texture_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], uv);
+}
+
+<* Sample at level 0. Any stage. *>
+fn float[<4>] sample_3d(TextureIndex texture, SamplerIndex sampler, float[<3>] uvw) {
+    return texture_3d_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], uvw, 0.0f);
+}
+
+<* Fragment stage only. *>
+fn float[<4>] sample_3d_implicit(TextureIndex texture, SamplerIndex sampler, float[<3>] uvw) {
+    return texture_3d_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], uvw);
+}
+
+<* Any stage. *>
+fn float[<4>] sample_cube_lod(TextureIndex texture, SamplerIndex sampler, float[<3>] direction, float lod) {
+    return texture_cube_heap[slot(texture.value)].sample_lod(sampler_heap[slot(sampler.value)], direction, lod);
+}
+
+<* Any stage. *>
+fn float[<4>] sample_cube(TextureIndex texture, SamplerIndex sampler, float[<3>] direction) {
+    return sample_cube_lod(texture, sampler, direction, 0.0f);
+}
+
+<* Fragment stage only. *>
+fn float[<4>] sample_cube_implicit(TextureIndex texture, SamplerIndex sampler, float[<3>] direction) {
+    return texture_cube_heap[slot(texture.value)].sample(sampler_heap[slot(sampler.value)], direction);
+}
+
+<* Compare depth at level 0: `coord.xy` is the position, `coord.z` the reference. The sampler must have a
+   compare operation. Any stage. *>
+fn float sample_shadow_2d(TextureIndex texture, SamplerIndex sampler, float[<3>] coord) {
+    return texture_heap[slot(texture.value)].sample_compare_lod(
+        sampler_heap[slot(sampler.value)], coord.xy, coord.z, 0.0f);
+}
+
+fn float[<4>] load_storage(TextureIndex texture, int[<2>] coord) {
+    return storage_heap[slot(texture.value)].load(coord);
+}
+
+fn void store_storage(TextureIndex texture, int[<2>] coord, float[<4>] value) {
+    storage_heap[slot(texture.value)].store(coord, value);
+}
+
+fn float[<4>] load_storage_3d(TextureIndex texture, int[<3>] coord) {
+    return storage_3d_heap[slot(texture.value)].load(coord);
+}
+
+fn void store_storage_3d(TextureIndex texture, int[<3>] coord, float[<4>] value) {
+    storage_3d_heap[slot(texture.value)].store(coord, value);
+}
+
+<* The device needs ray queries. *>
+fn void init_ray_query(
+    RayQuery* query,
+    AccelerationStructureIndex acceleration_structure,
+    RayFlags flags,
+    uint cull_mask,
+    float[<3>] origin,
+    float t_min,
+    float[<3>] direction,
+    float t_max,
+) {
+    query.init(
+        tlas:      acceleration_structure_heap[slot(acceleration_structure.value)],
+        flags:     flags,
+        cull_mask: cull_mask,
+        origin:    origin,
+        t_min:     t_min,
+        direction: direction,
+        t_max:     t_max,
+    );
+}
+
+fn AccelerationStructureInstance make_acceleration_structure_instance(
+    float[<4>] transform_row_0,
+    float[<4>] transform_row_1,
+    float[<4>] transform_row_2,
+    uint custom_index,
+    uint mask,
+    AccelerationStructureInstanceFlags flags,
+    gpu::GpuAddress acceleration_structure,
+) {
+    return {
+        .transform_row_0         = transform_row_0,
+        .transform_row_1         = transform_row_1,
+        .transform_row_2         = transform_row_2,
+        .custom_index_and_mask   = custom_index | mask << 24,
+        .record_offset_and_flags = (uint)flags << 24,
+        .acceleration_structure  = acceleration_structure,
+    };
+}

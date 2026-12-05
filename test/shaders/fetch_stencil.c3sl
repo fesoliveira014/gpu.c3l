@@ -1,0 +1,13 @@
+module test_shader::fetch_stencil;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn void comp(ComputePush{FetchStencilRoot} push @Push) @Compute @LocalSize(1, 1, 1) {
+    FetchStencilRoot root = push.root.load();
+    GpuPtr{uint} output = { root.out_gpu };
+    output[0] = shader::fetch_uint(root.texture_index, { (int)root.x, (int)root.y }, 0);
+}
+
+fn uint frag(GraphicsPush{float[<4>], FetchStencilRoot} push @Push, float[<4>] coord @Position) @Fragment {
+    FetchStencilRoot root = push.fragment_root.load();
+    return shader::fetch_uint(root.texture_index, { (int)coord.x, (int)coord.y }, 0);
+}

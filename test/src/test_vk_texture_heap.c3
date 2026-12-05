@@ -1,4 +1,5 @@
 module gpu_test;
+import test_shader;
 
 import gpu @public;
 
@@ -7,17 +8,14 @@ import gpu @public;
 // against sampled reads; dispatch 2 samples the same index into a root-pointer
 // buffer; readback must match. No upload machinery involved.
 
-const char[*] HEAP_WRITE_SPIRV  = $embed("shaders/heap_write.comp.spv");
-const char[*] HEAP_SAMPLE_SPIRV = $embed("shaders/heap_sample.comp.spv");
-const char[*] HEAP_VOLUME_WRITE_SPIRV =
-    $embed("shaders/heap_volume_write.comp.spv");
-const char[*] HEAP_VOLUME_SAMPLE_SPIRV =
-    $embed("shaders/heap_volume_sample.comp.spv");
-const char[*] HEAP_CUBE_SAMPLE_SPIRV =
-    $embed("shaders/heap_cube_sample.comp.spv");
-const char[*] HEAP_OFFSCREEN_VERT_SPIRV = $embed("shaders/offscreen.vert.spv");
-const char[*] HEAP_OFFSCREEN_FRAG_SPIRV = $embed("shaders/offscreen.frag.spv");
-const char[*] ROW_SAMPLE_FRAG_SPIRV = $embed("shaders/row_sample.frag.spv");
+const char[*] HEAP_WRITE_SPIRV  = heap_write::COMP_SPIRV;
+const char[*] HEAP_SAMPLE_SPIRV = heap_sample::COMP_SPIRV;
+const char[*] HEAP_VOLUME_WRITE_SPIRV = heap_volume_write::COMP_SPIRV;
+const char[*] HEAP_VOLUME_SAMPLE_SPIRV = heap_volume_sample::COMP_SPIRV;
+const char[*] HEAP_CUBE_SAMPLE_SPIRV = heap_cube_sample::COMP_SPIRV;
+const char[*] HEAP_OFFSCREEN_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] HEAP_OFFSCREEN_FRAG_SPIRV = offscreen::FRAG_SPIRV;
+const char[*] ROW_SAMPLE_FRAG_SPIRV = row_sample::FRAG_SPIRV;
 
 const uint TEX_SIZE = 16;
 const uint STORAGE_SAMPLE_X = 5;
@@ -78,11 +76,11 @@ fn void bindless_texture_write_then_sample() @test {
     defer free_owned_span(&device, &output)!!;
 
     gpu::ShaderDesc write_shader_desc = {
-        .spirv = HEAP_WRITE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_WRITE_SPIRV[..], .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc write_shader = write_shader_desc;
     gpu::ShaderDesc sample_shader_desc = {
-        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main",
+        .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP,
     };
     gpu::ShaderDesc sample_shader = sample_shader_desc;
 
@@ -328,7 +326,7 @@ fn void bindless_volume_write_load_and_sample() @test {
 
     gpu::ShaderDesc write_shader = {
         .spirv       = HEAP_VOLUME_WRITE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_volume_write::COMP,
     };
     gpu::ComputePipelineDesc write_desc = { .shader = write_shader };
     gpu::PipelineHandle write_pipeline =
@@ -336,7 +334,7 @@ fn void bindless_volume_write_load_and_sample() @test {
     defer gpu::destroy_pipeline(&device, write_pipeline)!!;
     gpu::ShaderDesc sample_shader = {
         .spirv       = HEAP_VOLUME_SAMPLE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_volume_sample::COMP,
     };
     gpu::ComputePipelineDesc sample_desc = { .shader = sample_shader };
     gpu::PipelineHandle sample_pipeline =
@@ -557,7 +555,7 @@ fn void bindless_cube_upload_and_sample() @test {
 
     gpu::ShaderDesc sample_shader = {
         .spirv       = HEAP_CUBE_SAMPLE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_cube_sample::COMP,
     };
     gpu::ComputePipelineDesc sample_desc = { .shader = sample_shader };
     gpu::PipelineHandle sample_pipeline =
@@ -702,7 +700,7 @@ fn void storage_write_then_fragment_sample() @test {
 
     gpu::ShaderDesc write_shader_desc = {
         .spirv       = HEAP_WRITE_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = heap_write::COMP,
     };
     gpu::ShaderDesc write_shader = write_shader_desc;
     gpu::ComputePipelineDesc write_pipeline_desc = { .shader = write_shader };
@@ -712,12 +710,12 @@ fn void storage_write_then_fragment_sample() @test {
 
     gpu::ShaderDesc vertex_shader_desc = {
         .spirv       = HEAP_OFFSCREEN_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc vertex_shader = vertex_shader_desc;
     gpu::ShaderDesc fragment_shader_desc = {
         .spirv       = HEAP_OFFSCREEN_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     gpu::ShaderDesc fragment_shader = fragment_shader_desc;
     gpu::Format[1] pipeline_color_formats = {
@@ -1045,8 +1043,8 @@ fn void updated_view_samples_new_texture_at_same_index() @test {
         debug_name:   "update_output",
     )!!;
     defer free_owned_span(&device, &output)!!;
-    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc write_shader = { .spirv = HEAP_WRITE_SPIRV[..], .entry_point = heap_write::COMP };
+    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP };
     gpu::ComputePipelineDesc write_pipe_desc = { .shader = write_shader };
     gpu::PipelineHandle write_pipe = gpu::create_compute_pipeline(&device, &write_pipe_desc)!!;
     defer gpu::destroy_pipeline(&device, write_pipe)!!;
@@ -1260,7 +1258,7 @@ fn void reserved_row_addressing_samples_correct_texture() @test {
     uint[3] check_offsets = { 1 * ROW_ATTACHMENTS + 0, 0 * ROW_ATTACHMENTS + 1, 0 * ROW_ATTACHMENTS + 0 };
     char[4][3] expected_colors = { color_1, color_1, color_0 };
 
-    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc sample_shader = { .spirv = HEAP_SAMPLE_SPIRV[..], .entry_point = heap_sample::COMP };
     gpu::ComputePipelineDesc sample_pipe_desc = { .shader = sample_shader };
     gpu::PipelineHandle sample_pipe = gpu::create_compute_pipeline(&device, &sample_pipe_desc)!!;
     defer gpu::destroy_pipeline(&device, sample_pipe)!!;
@@ -1418,8 +1416,8 @@ fn void row_addressed_render_samples_shader_computed_index() @test {
     };
     gpu::SamplerIndex sampler = gpu::intern_sampler(&device, &sampler_desc)!!;
 
-    gpu::ShaderDesc vert = { .spirv = HEAP_OFFSCREEN_VERT_SPIRV[..], .entry_point = "main" };
-    gpu::ShaderDesc frag = { .spirv = ROW_SAMPLE_FRAG_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc vert = { .spirv = HEAP_OFFSCREEN_VERT_SPIRV[..], .entry_point = offscreen::VERT };
+    gpu::ShaderDesc frag = { .spirv = ROW_SAMPLE_FRAG_SPIRV[..], .entry_point = row_sample::FRAG };
     gpu::Format[1] pipeline_color_formats = { gpu::Format.RGBA8_UNORM };
     gpu::GraphicsPipelineDesc pipe_desc = {
         .vertex_shader   = vert,

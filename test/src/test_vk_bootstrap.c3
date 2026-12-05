@@ -83,6 +83,23 @@ fn void device_create_destroy() @test {
         "clip distance cap matches the selected physical device");
     assert(gpu::get_device_caps(&device).sample_rate_shading == (features.sample_rate_shading != 0),
         "sample rate shading cap matches the selected physical device");
+    vk::PhysicalDeviceVulkan12Features features12 = vk::physical_device_vulkan12features();
+    vk::PhysicalDeviceFeatures2 features2 = vk::physical_device_features2().set_next(&features12);
+    vk::get_physical_device_features2(state.physical_device, &features2);
+    assert(caps.scalar_block_layout == (features12.scalar_block_layout != 0),
+        "scalar block layout cap matches the selected physical device");
+    assert(caps.int64_buffer_atomics == (features12.shader_buffer_int64atomics != 0),
+        "64-bit buffer atomics cap matches the selected physical device");
+    assert(caps.int64_shared_atomics == (features12.shader_shared_int64atomics != 0),
+        "64-bit shared atomics cap matches the selected physical device");
+    vk::PhysicalDeviceSubgroupProperties subgroup_props = vk::physical_device_subgroup_properties();
+    vk::PhysicalDeviceProperties2 subgroup_props2 = vk::physical_device_properties2().set_next(&subgroup_props);
+    vk::get_physical_device_properties2(state.physical_device, &subgroup_props2);
+    assert(caps.subgroups.size == subgroup_props.subgroup_size, "subgroup size matches the selected physical device");
+    assert((uint)caps.subgroups.operations == ((uint)subgroup_props.supported_operations & 0xFF),
+        "subgroup operations match the selected physical device");
+    assert(caps.subgroups.stages.compute == (((uint)subgroup_props.supported_stages & 0x20) != 0),
+        "subgroup compute stage matches the selected physical device");
     vk::PhysicalDeviceProperties props;
     vk::get_physical_device_properties(state.physical_device, &props);
     vk::PhysicalDeviceTimelineSemaphoreProperties timeline_props =

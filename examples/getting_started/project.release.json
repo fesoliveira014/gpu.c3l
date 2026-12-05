@@ -1,13 +1,13 @@
 {
   "langrev": "1",
-  "dependency-search-paths": [ "lib" ],
-  "dependencies": [ "gpu", "vk", "vma", "spvreflect" ],
+  "dependency-search-paths": [ "lib", "lib/c3sl/lib" ],
+  "dependencies": [ "gpu", "vk", "vma", "spvreflect", "c3sl" ],
   "output": "build",
   "wincrt": "static",
   "targets": {
     "hello_gpu": {
       "type": "executable",
-      "sources": [ "src/main.c3" ]
+      "sources": [ "src/main.c3", "shaders/doubler.c3i", "shaders/generated/doubler_pass.c3" ]
     }
   }
 }

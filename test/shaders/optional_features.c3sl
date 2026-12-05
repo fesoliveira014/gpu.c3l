@@ -1,0 +1,20 @@
+module test_shader::optional_features;
+import std::atomic, c3sl, gpu, gpu::shader;
+
+ulong shared_total @Workgroup;
+
+fn void subgroup_sum(ComputePush{uint} push @Push, uint[<3>] id @GlobalInvocationId) @Compute @LocalSize(64, 1, 1) {
+    push.root[id.x] = c3sl::subgroup_add(id.x);
+}
+
+fn void buffer_count(ComputePush{ulong} push @Push) @Compute @LocalSize(64, 1, 1) {
+    atomic::fetch_add(&push.root[0], 1ul);
+}
+
+fn void shared_count(ComputePush{ulong} push @Push, uint local @LocalInvocationIndex) @Compute @LocalSize(64, 1, 1) {
+    if (local == 0) shared_total = 0;
+    c3sl::workgroup_barrier();
+    atomic::fetch_add(&shared_total, 1ul);
+    c3sl::workgroup_barrier();
+    if (local == 0) push.root[0] = shared_total;
+}

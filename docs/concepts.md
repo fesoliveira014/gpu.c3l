@@ -249,9 +249,9 @@ fn void? root_pointers(
 }
 ```
 
-The two structs must agree byte for byte. The library ships a schema
-generator that emits both from one `.abi` file; the
-[shader ABI](shader_abi.md#schema-generator) page covers it.
+The two structs must agree byte for byte. A c3sl shader reads the C3
+declaration itself, so the struct exists one time; the
+[shader ABI](shader_abi.md#shared-declarations) page covers it.
 
 What an implicit API hid here is the binding model: descriptor sets, layouts,
 and the driver's tracking of which buffer each slot points at. The cost of

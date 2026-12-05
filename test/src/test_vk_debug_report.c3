@@ -2,6 +2,7 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import vk;
 import std::core::mem;
@@ -10,7 +11,7 @@ import std::thread;
 // Headless (lavapipe): leak reporters, debug-name storage, stats counts, and
 // command labels. The leak test intentionally prints leak lines to stderr.
 
-const char[*] DBG_COMP_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] DBG_COMP_SPIRV = root_pointer::COMP_SPIRV;
 
 struct DebugCapture {
     uint              calls;
@@ -556,7 +557,7 @@ fn void leak_reporters_count_leaks() @test {
     };
     gpu::TextureHandle texture = gpu::create_texture(&device, &tex_desc)!!;
 
-    gpu::ShaderDesc comp_sd = { .spirv = DBG_COMP_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = DBG_COMP_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc shader = comp_sd;
     gpu::ComputePipelineDesc pipe_desc = { .shader = shader };
     gpu::PipelineHandle first_alias = gpu::create_compute_pipeline(&device, &pipe_desc)!!;

@@ -1,0 +1,9 @@
+module test_shader::bad_unknown_heap_binding;
+import c3sl;
+
+Texture2d{float} unknown_binding @Binding(0, 5);
+
+<* A sampled image at binding 5 of set 0, where the heap convention has acceleration structures. *>
+fn void comp() @Compute @LocalSize(1, 1, 1) {
+    if (unknown_binding.size(0).x > 2) return;
+}

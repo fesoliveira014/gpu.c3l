@@ -2,6 +2,7 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import vk;
 import std::thread;
@@ -14,7 +15,7 @@ import std::core::mem::allocators;
 // detection surface (handle uniqueness, allocation release, cache convergence);
 // parallel recording runs one allocator per thread into disjoint targets.
 
-const char[*] THR_COMP_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] THR_COMP_SPIRV = root_pointer::COMP_SPIRV;
 
 const uint THR_THREADS = 4;
 const uint THR_ITERS = 32;
@@ -367,7 +368,7 @@ fn void same_descriptor_pipeline_race() @test {
     gpu::Device device = make_thr_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc comp_sd = { .spirv = THR_COMP_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = THR_COMP_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc shader = comp_sd;
 
     PipelineRaceArgs[THR_THREADS] args;
@@ -820,7 +821,7 @@ fn void generated_scratch_reservations_are_allocator_local() @test {
     if (!gpu::get_device_caps(&device).generated_work) return;
     gpu::ShaderDesc shader_desc = {
         .spirv       = THR_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipeline_desc = {
@@ -1050,7 +1051,7 @@ fn void parallel_recording_across_workers() @test {
     gpu::Device device = make_thr_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc comp_sd = { .spirv = THR_COMP_SPIRV[..], .entry_point = "main" };
+    gpu::ShaderDesc comp_sd = { .spirv = THR_COMP_SPIRV[..], .entry_point = root_pointer::COMP };
     gpu::ShaderDesc shader = comp_sd;
     gpu::ComputePipelineDesc pipe_desc = { .shader = shader };
     gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &pipe_desc)!!;

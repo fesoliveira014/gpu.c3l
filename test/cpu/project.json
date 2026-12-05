@@ -34,6 +34,8 @@
     "../../gpu/internal/vk/internal.c3",
     "vk_stub.c3"
   ],
+  "dependency-search-paths": [ "../../lib/c3sl/lib" ],
+  "dependencies": [ "c3sl" ],
   "output": "build",
   "targets": {
     "consumer_compile": {

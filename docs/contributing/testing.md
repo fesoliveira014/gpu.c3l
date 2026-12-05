@@ -37,11 +37,12 @@ export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
 
 The getting-started program under `examples/getting_started` is the canonical
 consumer. It imports only `gpu` and resolves the shipped bundle plus its
-declared dependencies. Build its shader, then build and run it from a checkout
-named `gpu.c3l`:
+declared dependencies. Build `c3slc` and its shader, then build and run it
+from a checkout named `gpu.c3l`:
 
 ```sh
-python3 scripts/build_shaders.py --check
+c3c build c3slc --path lib/c3sl
+python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
 ```
@@ -57,10 +58,11 @@ python3 scripts/package_release.py --version 0.0.0-dev --output-dir dist
 ```
 
 CI packs the artifact, unzips it into a throwaway consumer as `lib/gpu.c3l`
-beside copies of the `vk`, `vma` and `spvreflect` submodules, builds
-`gpu_shaders` from the unzipped tool, compiles the getting-started shader with
-it, and builds and runs the program from `project.release.json` without
-touching the repository checkout. Pull requests and manual runs upload the
+beside copies of the `vk`, `vma`, `spvreflect`, and `c3sl` submodules,
+builds `gpu_shaders` from the unzipped tool and `c3slc` from the copy of
+c3sl, compiles the getting-started shader with `c3slc`, and builds and runs
+the program from `project.release.json` without touching the repository
+checkout. Pull requests and manual runs upload the
 artifact without publishing; a `v*` tag publishes it with `SHA256SUMS`.
 
 CPU targets under `test/cpu` compile the public module against a stub backend
@@ -100,20 +102,18 @@ symbol inventory.
 
 ```sh
 c3c test unit --path tools/gpu_shaders
-python3 -B -m unittest scripts.test_build_shaders
-python3 scripts/build_shaders.py --check
-```
-
-After changing a schema or a shader:
-
-```sh
+python3 -B -m unittest scripts.test_shader_headers
+c3c build c3slc --path lib/c3sl
 python3 scripts/build_shaders.py
 ```
 
-`build_shaders.py` builds `tools/gpu_shaders`, regenerates the library and
-test ABI outputs, compiles test and getting-started shaders, and assembles
-SPIR-V fixtures. `--check` reports stale ABI outputs instead of rewriting
-them; shaders compile either way. `.spv` outputs are git-ignored.
+`build_shaders.py` compiles the c3sl test and getting-started shaders with
+`c3slc` and assembles the SPIR-V fixtures. `.spv` outputs and the bindings
+that `c3slc` writes are git-ignored. The shader-visible records of
+`gpu/gpu.c3i` and their GLSL twins in
+`include/shaders/generated/shader_abi.glsl` are hand-written;
+`scripts.test_shader_headers` checks that the two sides have the same
+members. `tools/gpu_shaders` only compiles GLSL shaders with `glslc`.
 
 ## Link proof
 
@@ -148,6 +148,7 @@ c3c test vk_core --path test --test-show-output
 c3c test vk_unified_layouts --path test --test-show-output
 c3c test vk_wsi --path test --test-show-output
 c3c test vk_optional_generated_work --path test --test-show-output
+c3c test vk_runtime_compile --path test --test-show-output
 c3c test vk_ray_tracing --path test --test-show-output
 c3c test vk_sparse_texture --path test --test-show-output
 c3c test vk_sparse_bind --path test --test-show-output
@@ -161,6 +162,7 @@ c3c test vk_sparse_bind --path test --test-show-output
 | `vk_core` | device selection, allocations, spans, textures, views, samplers, reflection and root ABI, pipelines and cache, command lifecycle, graphics/compute/transfer output, depth, threading, queues, submission and completion, timestamps, diagnostics, rollback |
 | `vk_wsi` | swapchain configuration, simulated acquire/present/resize, ownership, result mapping and diagnostics; captures presentation lowering and executes valid ordinary-image transitions with real queue retirement, without a native window |
 | `vk_optional_generated_work` | indirect and generated dispatch and draw, reservation and exhaustion, caller-owned spans, output when the driver supports it |
+| `vk_runtime_compile` | the run-time compile of `gpu::util` with `GPU_RUNTIME_COMPILE` and the c3sl compiler library: the same SPIR-V as the binding, pipeline creation from it, the layout check, and the compiler messages |
 | `vk_ray_tracing` | on a capable device: BLAS and TLAS builds, clone, SBT packing, direct and indirect trace, dynamic stack size, indirect build ranges. On an adapter without ray-tracing pipelines it fails with `UNSUPPORTED_FEATURE`; that is not a skip. |
 
 Capability-gated tests query support in C3 and report an unavailable feature
@@ -186,12 +188,12 @@ setup and then the same steps:
 ```text
 consumer and surface compilation
 CPU unit and shader ABI tests
-generator tests and ABI drift check
+c3slc build and shader tool tests
 shader build
 benchmark builds
 smoke link and run, import-table check
 missing Vulkan loader
-vk_core, vk_wsi, vk_optional_generated_work, vk_ray_tracing
+vk_core, vk_wsi, vk_optional_generated_work, vk_runtime_compile, vk_ray_tracing
 ```
 
 Linux also uploads `c3c docgen` output from the whitebox project as an
@@ -206,8 +208,9 @@ c3c test unit --path test/cpu
 c3c test shader_abi --path test/cpu
 c3c test unit --path tools/gpu_shaders
 python3 -B -m unittest scripts.test_contract_probe
-python3 -B -m unittest scripts.test_build_shaders
-python3 scripts/build_shaders.py --check
+python3 -B -m unittest scripts.test_shader_headers
+c3c build c3slc --path lib/c3sl
+python3 scripts/build_shaders.py
 c3c build hello_gpu --path examples/getting_started
 ./examples/getting_started/build/hello_gpu
 for target in resource_create_bench upload_throughput_bench command_path_baseline_bench lifecycle_bench pipeline_cache_bench async_overlap_bench; do
@@ -221,6 +224,7 @@ c3c test vk_core --path test --test-show-output
 c3c test vk_unified_layouts --path test --test-show-output
 c3c test vk_wsi --path test --test-show-output
 c3c test vk_optional_generated_work --path test --test-show-output
+c3c test vk_runtime_compile --path test --test-show-output
 c3c test vk_ray_tracing --path test --test-show-output
 c3c test vk_sparse_texture --path test --test-show-output
 c3c test vk_sparse_bind --path test --test-show-output

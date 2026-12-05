@@ -1,0 +1,39 @@
+module test_shader::ray_stage;
+import c3sl, gpu, gpu::shader;
+
+<* One entry point for each ray tracing stage, for the pipeline and the reflection tests. Only the ray
+   generation shader traces a ray. *>
+fn void rgen(ComputePush{uint} push @Push) @RayGeneration {
+    if ((ulong)push.root.address == 0) return;
+    float[<3>] payload;
+    c3sl::trace_ray(
+        tlas:      gpu::shader::acceleration_structure_heap[0],
+        flags:     RayFlags.OPAQUE,
+        cull_mask: 0xff,
+        origin:    { 0.0f, 0.0f, 0.0f },
+        t_min:     0.0f,
+        direction: { 0.0f, 0.0f, 1.0f },
+        t_max:     1.0f,
+        payload:   &payload,
+    );
+}
+
+fn void rmiss(ComputePush{uint} push @Push) @Miss {
+    if ((ulong)push.root.address == 0) return;
+}
+
+fn void rchit(ComputePush{uint} push @Push) @ClosestHit {
+    if ((ulong)push.root.address == 0) return;
+}
+
+fn void rahit(ComputePush{uint} push @Push) @AnyHit {
+    if ((ulong)push.root.address == 0) return;
+}
+
+fn void rint(ComputePush{uint} push @Push) @Intersection {
+    if ((ulong)push.root.address == 0) return;
+}
+
+fn void rcall(ComputePush{uint} push @Push) @Callable {
+    if ((ulong)push.root.address == 0) return;
+}

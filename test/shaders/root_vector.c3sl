@@ -1,0 +1,11 @@
+module test_shader::root_vector;
+import c3sl;
+
+struct VectorPush {
+    ulong[<2>] root_gpu;
+}
+
+<* A push block whose root member is a vector. *>
+fn void comp(VectorPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu.x == 1) c3sl::memory_barrier(BUFFER);
+}

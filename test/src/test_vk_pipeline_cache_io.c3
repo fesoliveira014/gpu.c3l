@@ -2,11 +2,12 @@ module gpu_test;
 
 import gpu::internal @public;
 import gpu @public;
+import test_shader;
 import gpu::internal::vk @public;
 import std::core::mem;
 import vk;
 
-const char[*] CACHE_IO_COMP_SPIRV = $embed("shaders/root_pointer.comp.spv");
+const char[*] CACHE_IO_COMP_SPIRV = root_pointer::COMP_SPIRV;
 
 struct CacheBackendCapture {
     uint calls;
@@ -73,7 +74,7 @@ fn gpu::Device make_cache_io_device(char[] blob = {}, CacheBackendCapture* captu
 
 fn gpu::PipelineHandle build_cache_io_pipeline(gpu::Device* device) {
     gpu::ShaderDesc shader_desc = {
-        .spirv = CACHE_IO_COMP_SPIRV[..], .entry_point = "main",
+        .spirv = CACHE_IO_COMP_SPIRV[..], .entry_point = root_pointer::COMP,
     };
     gpu::ShaderDesc shader = shader_desc;
     gpu::ComputePipelineDesc pipe_desc = { .shader = shader };

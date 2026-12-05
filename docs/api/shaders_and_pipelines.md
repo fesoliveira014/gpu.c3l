@@ -35,7 +35,32 @@ stage interface. Mismatches return `SHADER_INVALID`. A module that declares
 the `ClipDistance` capability, for example by writing `gl_ClipDistance`, needs
 `caps.clip_distance`; one that declares `SampleRateShading`, for example by
 reading `gl_SampleID` or `gl_SamplePosition`, needs `caps.sample_rate_shading`.
+A module that declares a subgroup group capability, such as
+`GroupNonUniformArithmetic`, needs that group in `caps.subgroups.operations`.
+A module with a subgroup operation also needs its stage in
+`caps.subgroups.stages`. A module with a 64-bit integer atomic operation needs
+`caps.int64_buffer_atomics` for one on buffer memory and
+`caps.int64_shared_atomics` for one on workgroup memory.
 Otherwise pipeline creation returns `UNSUPPORTED_FEATURE`.
+
+SPIR-V has no capability for the scalar block layout. A c3sl binding gives
+`<ENTRY>_NEEDS_SCALAR_BLOCK_LAYOUT` for each entry point; pass it in
+`ShaderDesc.needs_scalar_block_layout`. Pipeline creation returns
+`UNSUPPORTED_FEATURE` when it is set and `caps.scalar_block_layout` is false.
+
+A c3sl binding also gives `<ENTRY>_REFLECTION`, the reflection data of the
+entry point. Pass its address in `ShaderDesc.reflection`; the field is
+optional. Pipeline creation then takes `needs_scalar_block_layout` from it,
+and returns `SHADER_INVALID` when its stage, workgroup size, push block size,
+or bindings differ from the SPIR-V:
+
+```c3
+gpu::ShaderDesc shader = {
+    .spirv       = scale_pass::COMPUTE_SPIRV[..],
+    .entry_point = scale_pass::COMPUTE,
+    .reflection  = &scale_pass::COMPUTE_REFLECTION,
+};
+```
 
 `entry_point` is null or between 1 and `MAX_SHADER_ENTRY_POINT_BYTES` bytes
 long. This is a contract: a violation panics in safe builds.
@@ -218,11 +243,56 @@ vendor, device, and driver identifiers. A rejected blob is a cache miss.
 the export, and the cache must not grow between the two calls; a shorter
 buffer panics in safe builds.
 
+## Run-time compile
+
+During development a program can compile a c3sl shader file while it runs,
+and make a new pipeline from it, with no restart. The functions are a part of
+`gpu::util` that `c3c` compiles only with the feature flag
+`GPU_RUNTIME_COMPILE`. They need the c3sl compiler library `c3slc` (the
+folder `lib/c3slc.c3l` of the c3sl repository). A program without the flag
+does not need it. List `c3slc` in the dependencies and `GPU_RUNTIME_COMPILE`
+in the features of the target, as
+[`examples/shader_reload/project.json`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/shader_reload/project.json)
+does.
+
+```c3
+DString messages;
+messages.tinit();
+String[3] dirs = { "shaders", "lib/gpu.c3l/gpu", "lib/c3sl.c3l" };
+gpu::util::ShaderSource source = { .path = "shaders/scale.c3sl", .search_dirs = dirs[..] };
+c3slc::CompiledShaders shaders = gpu::util::compile_shader_file(mem, &source, &messages)!;
+defer c3slc::destroy_compiled_shaders(&shaders);
+gpu::ShaderDesc shader = gpu::util::reload_shader_desc(
+    shaders:     &shaders,
+    entry_point: scale_pass::COMPUTE,
+    built:       &scale_pass::COMPUTE_REFLECTION,
+)!;
+gpu::ComputePipelineDesc desc = { .shader = shader };
+gpu::PipelineHandle pipeline = gpu::create_compute_pipeline(&device, &desc)!;
+```
+
+The search directories name the folders of every module that the shader
+imports: the program's shared files, the `gpu` folder of this library for
+`gpu` and `gpu::shader`, and the c3sl support library. On a compile error,
+`compile_shader_file` returns the fault of the compiler, and `messages` holds
+its diagnostics. The shader description borrows `shaders`, and carries the
+reflection data of the new entry point.
+
+`reload_shader_desc` compares the layout hash of the new entry point with the
+hash of the binding that the program was built with. The hash covers the
+shared structs that the entry point uses in GPU memory. So a reload can change
+a function body or a struct of the shader file, but a reload that changes a
+shared struct, or starts to use another one in GPU memory, returns
+`gpu::util::LAYOUT_CHANGED`: build the program again. An unknown entry point
+returns `gpu::util::ENTRY_POINT_NOT_FOUND`. The example
+[`shader_reload`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/shader_reload/src/main.c3) watches a shader
+file and reloads it when it changes.
+
 ## Faults
 
 | Cause | Fault |
 |---|---|
-| bad SPIR-V, missing entry point, ABI mismatch | `SHADER_INVALID` |
+| bad SPIR-V, missing entry point, ABI mismatch, reflection data that differs from the SPIR-V | `SHADER_INVALID` |
 | unsupported format, sample count, polygon mode, clip distance, or ray feature | `UNSUPPORTED_FEATURE` |
 | driver rejected the pipeline | `PIPELINE_CREATE_FAILED` |
 | pipeline table full | `SLOT_TABLE_FULL` |

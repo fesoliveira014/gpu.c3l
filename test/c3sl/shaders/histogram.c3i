@@ -1,0 +1,15 @@
+module c3sl_test::histogram;
+import c3sl;
+
+const uint BIN_COUNT = 64;
+const uint GROUP_SIZE = 256;
+
+struct HistogramRoot {
+    GpuPtr{uint} values;
+    GpuPtr{uint} bins;
+    uint count;
+}
+
+struct HistogramPush {
+    GpuPtr{HistogramRoot} root;
+}

@@ -2,17 +2,11 @@ module hello_gpu;
 
 import gpu;
 import std::io;
+import c3sl, hello_gpu::doubler, hello_gpu::doubler_pass;
 
 faultdef LOST_DEVICE, WRONG_RESULT;
 
-const char[*] DOUBLER_SPIRV = $embed("../shaders/doubler.comp.spv");
 const uint COUNT = 256;
-
-struct DoublerRoot {
-    gpu::GpuAddress input_gpu;
-    gpu::GpuAddress output_gpu;
-    uint            count;
-}
 
 fn int main() {
     if (catch err = run()) {
@@ -59,8 +53,9 @@ fn void? run() {
     gpu::flush_mapped_span(&device, input.span)!;
 
     gpu::ShaderDesc shader_desc = {
-        .spirv       = DOUBLER_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = doubler_pass::COMPUTE_SPIRV[..],
+        .entry_point = doubler_pass::COMPUTE,
+        .reflection  = &doubler_pass::COMPUTE_REFLECTION,
     };
 
     gpu::ComputePipelineDesc pipe_desc = { .shader = shader_desc };
@@ -103,9 +98,9 @@ fn void? run_compute(
     gpu::MappedGpuSpan root,
 ) {
     DoublerRoot* record = (DoublerRoot*)root.bytes.ptr;
-    record.input_gpu  = gpu::get_span_address(device, input_span);
-    record.output_gpu = gpu::get_span_address(device, output_span);
-    record.count      = COUNT;
+    record.input  = { (c3sl::GpuAddress)gpu::get_span_address(device, input_span) };
+    record.output = { (c3sl::GpuAddress)gpu::get_span_address(device, output_span) };
+    record.count  = COUNT;
     gpu::flush_mapped_span(device, root.span)!;
 
     gpu::Queue queue = gpu::get_queue(device, gpu::QueueKind.COMPUTE);
@@ -118,7 +113,7 @@ fn void? run_compute(
     gpu::cmd_dispatch(
         commands: &commands,
         root:     root.address,
-        groups:   { (COUNT + 63) / 64, 1, 1 },
+        groups:   { (COUNT + doubler::GROUP_SIZE - 1) / doubler::GROUP_SIZE, 1, 1 },
     )!;
     gpu::Barrier to_host = {
         .before = { .compute = true },

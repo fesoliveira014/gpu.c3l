@@ -23,8 +23,9 @@ management, or a compatibility descriptor path.
 - caller-owned command allocators and completion points; no hidden waits;
 - optional `gpu::util` device context and structured diagnostics, including
   Vulkan validation-layer messages; and
-- `gpu_shaders`: one tool that generates matching C3 and GLSL ABI declarations
-  and compiles shaders.
+- `gpu::shader`, the conventions for c3sl shaders, which read the C3
+  declarations of the program; and `gpu_shaders`, a tool that compiles GLSL
+  shaders.
 
 `TextureIndex`, `SamplerIndex`, `AccelerationStructureIndex`, and `GpuAddress`
 are raw shader values, not ownership tokens. Applications must keep their
@@ -64,13 +65,17 @@ Download `gpu-v<version>.c3l` and the release artifacts of the three binding
 packages (`vk`, `vma`, `spvreflect`) from their releases into `lib/`, taking
 the `linux-x64` or `windows-x64` build of each binding that has natives. The
 `gpu` artifact is platform-neutral and holds no native library. `SHA256SUMS` in
-each release checksums its files.
+each release checksums its files. Clone
+[c3sl](https://github.com/fesoliveira014/c3sl) into `lib/c3sl` at the commit
+that `BUNDLE.json` in the `gpu` artifact records: its support library,
+`c3sl.c3l`, is a dependency of `gpu`, and its compiler, `c3slc`, compiles the
+shaders.
 
 To build from a checkout instead, add the repository as a submodule at
 `lib/gpu.c3l`, pinned to a release tag. The checkout brings its three binding
-packages. Git does not carry the VMA static libraries; `fetch_vma_libs.py`
-downloads the `linux-x64` and `windows-x64` builds that match the pinned `vma`
-binding:
+packages and c3sl. Git does not carry the VMA static libraries;
+`fetch_vma_libs.py` downloads the `linux-x64` and `windows-x64` builds that
+match the pinned `vma` binding:
 
 ```sh
 git submodule add https://github.com/fesoliveira014/gpu.c3l lib/gpu.c3l
@@ -85,4 +90,4 @@ files, licenses, and consumer documentation. VMA is linked into every program
 built on the library; ship `LICENSE.vulkan-memory-allocator.mit` with it.
 
 [Getting started](docs/getting_started.md#install) shows the `project.json`
-that resolves the four packages and the shader build.
+that resolves the five packages, the build of `c3slc`, and the shader build.

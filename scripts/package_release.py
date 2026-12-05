@@ -30,6 +30,11 @@ COMPONENTS = (
         "path": "lib/spvreflect.c3l",
         "repository": "https://github.com/fesoliveira014/spvreflect.c3l",
     },
+    {
+        "name": "c3sl",
+        "path": "lib/c3sl",
+        "repository": "https://github.com/fesoliveira014/c3sl",
+    },
 )
 
 # Notices of third-party code that ends up in a consumer's executable: the

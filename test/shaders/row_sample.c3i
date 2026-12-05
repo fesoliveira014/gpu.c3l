@@ -1,0 +1,11 @@
+module gpu_test;
+import gpu;
+
+struct RowSampleRoot {
+    TextureIndex base;
+    SamplerIndex sampler_index;
+    uint         attachment_count;
+    uint         frame;
+    uint         attachment;
+    uint         _pad0;
+}

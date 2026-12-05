@@ -1,0 +1,14 @@
+module test_shader::push_over_capacity;
+import c3sl;
+
+struct OverCapacityPush {
+    ulong          root_gpu;
+    uint           _pad0;
+    uint           _pad1;
+    float[<4>][8]  rows;
+}
+
+<* A compute push block of 144 bytes, more than ROOT_PUSH_CAPACITY. *>
+fn void comp(OverCapacityPush push @Push) @Compute @LocalSize(1, 1, 1) {
+    if (push.root_gpu == 0 && push.rows[7].x > 2.0f) return;
+}

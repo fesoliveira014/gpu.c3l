@@ -1,0 +1,20 @@
+module c3sl_test::histogram_pass;
+import std::atomic, c3sl, c3sl_test::histogram;
+
+uint[histogram::BIN_COUNT] local_bins @Workgroup;
+
+fn void count_value(uint* bin) {
+    atomic::fetch_add(bin, 1u);
+}
+
+fn void compute(HistogramPush push @Push, uint[<3>] id @GlobalInvocationId, uint local @LocalInvocationIndex)
+    @Compute @LocalSize(histogram::GROUP_SIZE, 1, 1) {
+    HistogramRoot root = push.root.load();
+    if (id.x < root.count) {
+        count_value(&local_bins[root.values[id.x] % histogram::BIN_COUNT]);
+    }
+    c3sl::workgroup_barrier();
+    if (local < histogram::BIN_COUNT) {
+        atomic::fetch_add(&root.bins[local], local_bins[local]);
+    }
+}

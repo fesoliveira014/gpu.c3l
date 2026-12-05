@@ -1,0 +1,30 @@
+module gpu_test;
+import gpu;
+
+struct FetchStencilRoot {
+    GpuAddress   out_gpu;
+    TextureIndex texture_index;
+    uint         x;
+    uint         y;
+    uint         _pad0;
+}
+
+struct SampleDepthRoot {
+    GpuAddress   out_gpu;
+    TextureIndex texture_index;
+    SamplerIndex sampler_index;
+    float        u;
+    float        v;
+}
+
+struct ShadowProbeRoot {
+    GpuAddress   out_gpu;
+    TextureIndex depth_texture;
+    SamplerIndex shadow_sampler;
+    float        u;
+    float        v;
+    float        ref_lo;
+    float        ref_hi;
+    uint         _pad0;
+    uint         _pad1;
+}

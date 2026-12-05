@@ -1,0 +1,14 @@
+module shader_reload::scale;
+import c3sl;
+
+const uint GROUP_SIZE = 64;
+
+struct ScaleRoot {
+    GpuPtr{float} input;
+    GpuPtr{float} output;
+    uint count;
+}
+
+struct ScalePush {
+    GpuPtr{ScaleRoot} root;
+}

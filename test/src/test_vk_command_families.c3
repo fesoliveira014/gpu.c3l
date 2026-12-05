@@ -1,23 +1,21 @@
 module gpu_test;
+import test_shader;
 
 import gpu::internal @public;
 import gpu @public;
 import gpu::internal::vk @public;
 import std::atomic::types;
 
-const char[*] COMMAND_FAMILY_COMP_SPIRV =
-    $embed("shaders/root_pointer.comp.spv");
-const char[*] COMMAND_FAMILY_VERT_SPIRV =
-    $embed("shaders/offscreen.vert.spv");
-const char[*] COMMAND_FAMILY_FRAG_SPIRV =
-    $embed("shaders/offscreen.frag.spv");
+const char[*] COMMAND_FAMILY_COMP_SPIRV = root_pointer::COMP_SPIRV;
+const char[*] COMMAND_FAMILY_VERT_SPIRV = offscreen::VERT_SPIRV;
+const char[*] COMMAND_FAMILY_FRAG_SPIRV = offscreen::FRAG_SPIRV;
 
 fn gpu::PipelineHandle create_command_family_compute_pipeline(
     gpu::Device* device,
 ) {
     gpu::ShaderDesc shader_desc = {
         .spirv       = COMMAND_FAMILY_COMP_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = root_pointer::COMP,
     };
     gpu::ComputePipelineDesc pipeline_desc = {
         .shader = shader_desc,
@@ -30,11 +28,11 @@ fn gpu::PipelineHandle create_command_family_graphics_pipeline(
 ) {
     gpu::ShaderDesc vertex_desc = {
         .spirv       = COMMAND_FAMILY_VERT_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::VERT,
     };
     gpu::ShaderDesc fragment_desc = {
         .spirv       = COMMAND_FAMILY_FRAG_SPIRV[..],
-        .entry_point = "main",
+        .entry_point = offscreen::FRAG,
     };
     gpu::ShaderDesc vertex = vertex_desc;
     gpu::ShaderDesc fragment = fragment_desc;

@@ -1,0 +1,11 @@
+module test_shader::heap_write;
+import c3sl, gpu, gpu::shader, gpu_test;
+
+fn void comp(ComputePush{WriteRoot} push @Push, uint[<3>] id @GlobalInvocationId)
+    @Compute @LocalSize(gpu_test::HEAP_TILE, gpu_test::HEAP_TILE, 1) {
+    WriteRoot root = push.root.load();
+    uint[<2>] p = id.xy;
+    if (p.x >= root.width || p.y >= root.height) return;
+    float[<4>] value = { (float)p.x / 255.0f, (float)p.y / 255.0f, (float)(p.x ^ p.y) / 255.0f, 1.0f };
+    shader::store_storage(root.texture_index, (int[<2>])p, value);
+}

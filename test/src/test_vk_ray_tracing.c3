@@ -2,58 +2,14 @@ module gpu_test;
 
 import gpu;
 import std::io;
-
-const char[*] TRACE_INDIRECT_BUILD_SPIRV =
-    $embed("shaders/ray_trace_indirect.comp.spv");
-
-const char[*] TRACE_FUNCTIONAL_RAYGEN_SPIRV =
-    $embed("shaders/ray_trace_functional.rgen.spv");
-const char[*] TRACE_FUNCTIONAL_PRIMARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_primary.rmiss.spv");
-const char[*] TRACE_FUNCTIONAL_SECONDARY_MISS_SPIRV =
-    $embed("shaders/ray_trace_functional_secondary.rmiss.spv");
-const char[*] TRACE_FUNCTIONAL_TRIANGLE_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_triangle.rchit.spv");
-const char[*] TRACE_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rint.spv");
-const char[*] TRACE_FUNCTIONAL_PROCEDURAL_HIT_SPIRV =
-    $embed("shaders/ray_trace_functional_procedural.rchit.spv");
-const char[*] TRACE_FUNCTIONAL_CALLABLE_SPIRV =
-    $embed("shaders/ray_trace_functional.rcall.spv");
+import test_shader;
 
 const uint TRACE_FUNCTIONAL_RAY_COUNT = 5;
 const uint TRACE_FUNCTIONAL_INDIRECT2_RAY_COUNT = 4;
 const uint TRACE_FUNCTIONAL_GROUP_COUNT = 6;
-const uint TRACE_FUNCTIONAL_RESULT_CAPACITY = 5;
-const uint TRACE_FUNCTIONAL_LAUNCH_WIDTH_INDEX = 5;
-const uint TRACE_FUNCTIONAL_LAUNCH_HEIGHT_INDEX = 6;
-const uint TRACE_FUNCTIONAL_LAUNCH_DEPTH_INDEX = 7;
-const uint TRACE_FUNCTIONAL_INVOCATION_COUNT_INDEX = 8;
 const uint TRACE_FUNCTIONAL_OUTPUT_WORD_COUNT = 9;
 
-struct TraceFunctionalRoot {
-    gpu::AccelerationStructureIndex acceleration_structure_index;
-    uint                            _pad0;
-    gpu::GpuAddress                 output_gpu;
-}
 $assert TraceFunctionalRoot::size == 16;
-
-struct TraceIndirectBuildRoot {
-    gpu::GpuAddress arguments_gpu;
-    gpu::GpuAddress arguments2_gpu;
-    gpu::GpuAddress ray_generation_record_address;
-    ulong           ray_generation_record_size;
-    gpu::GpuAddress miss_table_address;
-    ulong           miss_table_size;
-    ulong           miss_table_stride;
-    gpu::GpuAddress hit_table_address;
-    ulong           hit_table_size;
-    ulong           hit_table_stride;
-    gpu::GpuAddress callable_table_address;
-    ulong           callable_table_size;
-    ulong           callable_table_stride;
-    gpu::GpuAddress acceleration_structure_range_gpu;
-}
 $assert TraceIndirectBuildRoot::size == 112;
 
 struct TraceValidationCapture {
@@ -138,38 +94,38 @@ fn gpu::PipelineHandle? create_functional_ray_tracing_pipeline(
     gpu::Device* device,
 ) {
     gpu::ShaderDesc ray_generation_shader = {
-        .spirv       = TRACE_FUNCTIONAL_RAYGEN_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::RGEN_SPIRV[..],
+        .entry_point = ray_trace_functional::RGEN,
         .debug_name  = "trace_functional_raygen",
     };
     gpu::ShaderDesc primary_miss_shader = {
-        .spirv       = TRACE_FUNCTIONAL_PRIMARY_MISS_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::PRIMARY_MISS_SPIRV[..],
+        .entry_point = ray_trace_functional::PRIMARY_MISS,
         .debug_name  = "trace_functional_primary_miss",
     };
     gpu::ShaderDesc secondary_miss_shader = {
-        .spirv       = TRACE_FUNCTIONAL_SECONDARY_MISS_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::SECONDARY_MISS_SPIRV[..],
+        .entry_point = ray_trace_functional::SECONDARY_MISS,
         .debug_name  = "trace_functional_secondary_miss",
     };
     gpu::ShaderDesc triangle_hit_shader = {
-        .spirv       = TRACE_FUNCTIONAL_TRIANGLE_HIT_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::TRIANGLE_HIT_SPIRV[..],
+        .entry_point = ray_trace_functional::TRIANGLE_HIT,
         .debug_name  = "trace_functional_triangle_hit",
     };
     gpu::ShaderDesc procedural_intersection_shader = {
-        .spirv       = TRACE_FUNCTIONAL_PROCEDURAL_INTERSECTION_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::PROCEDURAL_INTERSECTION_SPIRV[..],
+        .entry_point = ray_trace_functional::PROCEDURAL_INTERSECTION,
         .debug_name  = "trace_functional_procedural_intersection",
     };
     gpu::ShaderDesc procedural_hit_shader = {
-        .spirv       = TRACE_FUNCTIONAL_PROCEDURAL_HIT_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::PROCEDURAL_HIT_SPIRV[..],
+        .entry_point = ray_trace_functional::PROCEDURAL_HIT,
         .debug_name  = "trace_functional_procedural_hit",
     };
     gpu::ShaderDesc callable_shader = {
-        .spirv       = TRACE_FUNCTIONAL_CALLABLE_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_functional::RCALL_SPIRV[..],
+        .entry_point = ray_trace_functional::RCALL,
         .debug_name  = "trace_functional_callable",
     };
     gpu::ShaderDesc[1] ray_generation_shaders = { ray_generation_shader };
@@ -273,8 +229,8 @@ fn gpu::PipelineHandle? create_trace_indirect_build_pipeline(
     gpu::Device* device,
 ) {
     gpu::ShaderDesc shader = {
-        .spirv       = TRACE_INDIRECT_BUILD_SPIRV[..],
-        .entry_point = "main",
+        .spirv       = ray_trace_indirect::COMP_SPIRV[..],
+        .entry_point = ray_trace_indirect::COMP,
         .debug_name  = "trace_indirect_build",
     };
     gpu::ComputePipelineDesc desc = {
