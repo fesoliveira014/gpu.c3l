@@ -2035,11 +2035,11 @@ fn void push_root_block(
             ulong needed = 1ul << pointer_alignment.log2[(usz)misaligned / PUSH_POINTER_SIZE];
             assert(
                 misaligned < 0,
-                "each GPU pointer in the push block must be a multiple of the alignment of its pointee type (c3sl "
-                "EntryReflection.push_pointers): offset %s holds 0x%x, which is not a multiple of %s",
+                "the GPU pointer at push block offset %s must be a multiple of %s, the alignment of its pointee "
+                "type in the c3sl reflection data: 0x%x",
                 misaligned,
-                bitcast(bytes, ulong),
-                needed
+                needed,
+                bitcast(bytes, ulong)
             );
         }
     $endif

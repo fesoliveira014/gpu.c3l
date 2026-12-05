@@ -169,7 +169,7 @@ header or in the inline payload, must be a multiple of the alignment that
 `EntryReflection.push_pointers` gives for it: the alignment of the type that it
 points to. The zero address passes. This is a contract for every direct and
 indirect dispatch, draw, mesh draw, and trace: a violation panics in safe
-builds, and the message names the offset, the address, and the alignment.
+builds, and the message names the offset, the alignment, and the address.
 Generated work is not checked, because the GPU writes its push blocks. See
 [shader ABI](../shader_abi.md#root-records).
 
