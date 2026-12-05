@@ -2029,17 +2029,14 @@ fn void push_root_block(
         inline_root.len
     );
     $if env::COMPILER_SAFE_MODE:
-        sz misaligned = pointer_alignment.first_misaligned(block[:size]);
-        if (misaligned >= 0) {
-            char[8] bytes = block[misaligned:8];
-            ulong needed = 1ul << pointer_alignment.log2[(usz)misaligned / PUSH_POINTER_SIZE];
+        foreach (pointer : pointer_alignment.pointers[:pointer_alignment.count]) {
             assert(
-                misaligned < 0,
+                push_pointer_aligned(pointer, block[:size]),
                 "the GPU pointer at push block offset %s must be a multiple of %s, the alignment of its pointee "
                 "type in the c3sl reflection data: 0x%x",
-                misaligned,
-                needed,
-                bitcast(bytes, ulong)
+                pointer.offset,
+                pointer.alignment,
+                pushed_address(block[:size], pointer.offset)
             );
         }
     $endif

@@ -586,16 +586,21 @@ fn void push_pointer_alignment_finds_the_first_misaligned_pointer() @test {
     vk::PushPointerAlignment other;
     other.add(&fragment);
     alignment.merge(&other);
-    assert(alignment.log2[0] == 4 && alignment.log2[1] == 3 && alignment.log2[2] == 0);
+    assert(alignment.count == 2, "%s", alignment.count);
+    c3sl::ReflectedPointer root = alignment.pointers[0];
+    c3sl::ReflectedPointer data = alignment.pointers[1];
+    assert(root.offset == 0 && root.alignment == 16, "the larger alignment of two stages applies");
+    assert(data.offset == 8 && data.alignment == 8);
     ulong[3] block = { 0x1000, 0x2008, 0x3 };
     char[] bytes = ((char*)&block)[:24];
-    assert(alignment.first_misaligned(bytes) == -1, "a slot without a pointer is not checked");
+    assert(vk::push_pointer_aligned(root, bytes) && vk::push_pointer_aligned(data, bytes));
     block[0] = 0x1008;
-    assert(alignment.first_misaligned(bytes) == 0, "the larger alignment of two stages applies");
+    assert(!vk::push_pointer_aligned(root, bytes));
     block[0] = 0;
+    assert(vk::push_pointer_aligned(root, bytes), "the zero address passes");
     block[1] = 0x2004;
-    assert(alignment.first_misaligned(bytes) == 8);
-    assert(alignment.first_misaligned(bytes[:8]) == -1, "a pointer past the pushed bytes is not checked");
+    assert(!vk::push_pointer_aligned(data, bytes));
+    assert(vk::push_pointer_aligned(data, bytes[:8]), "a pointer past the pushed bytes is not checked");
 }
 
 fn void compute_pipeline_keeps_the_reflected_push_pointer_alignment() @test {
@@ -617,8 +622,8 @@ fn void compute_pipeline_keeps_the_reflected_push_pointer_alignment() @test {
     defer gpu::destroy_pipeline(&device, reflected)!!;
     uint reflected_entry = state.pipelines.slots[reflected.index].value.entry;
     vk::PushPointerAlignment* kept = &state.pipeline_cache.entries[reflected_entry].push_pointer_alignment;
-    assert(kept.log2[0] == 3, "the root pointer needs 8-byte alignment: %s", kept.log2[0]);
-    assert(kept.log2[1] == 0);
+    assert(kept.count == 1, "%s", kept.count);
+    assert(kept.pointers[0].offset == 0 && kept.pointers[0].alignment == 8, "%s", kept.pointers[0].alignment);
 
     char[] plain_storage = mem::new_array(char, CACHE_ALT_COMP_SPIRV.len);
     defer mem::free(plain_storage.ptr);
@@ -629,9 +634,7 @@ fn void compute_pipeline_keeps_the_reflected_push_pointer_alignment() @test {
     gpu::PipelineHandle plain = gpu::create_compute_pipeline(&device, &plain_desc)!!;
     defer gpu::destroy_pipeline(&device, plain)!!;
     uint plain_entry = state.pipelines.slots[plain.index].value.entry;
-    foreach (bits : state.pipeline_cache.entries[plain_entry].push_pointer_alignment.log2) {
-        assert(bits == 0, "a shader without reflection data adds no alignment");
-    }
+    assert(state.pipeline_cache.entries[plain_entry].push_pointer_alignment.count == 0);
 }
 
 fn void caller_shader_storage_is_call_scoped_and_deduplicates() @test {
