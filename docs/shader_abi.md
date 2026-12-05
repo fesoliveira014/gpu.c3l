@@ -179,6 +179,22 @@ Pad explicitly where C3 packing and std430 differ. A c3sl shader reads the
 C3 declaration itself, so only a GLSL shader repeats it; see
 [shared declarations](#shared-declarations).
 
+A root address must be a multiple of the alignment that the shader loads the
+root with: `Root::alignment` for a c3sl shader, and `buffer_reference_align`
+for a GLSL block. A whole allocation is 16-aligned. When several roots share
+one allocation, round the offset of each root up to its alignment:
+
+```c3
+const usz SAMPLE_ROOT_OFFSET =
+    (WriteRoot::size + SampleRoot::alignment - 1) / SampleRoot::alignment * SampleRoot::alignment;
+gpu::GpuSpan sample_root = roots.subspan(SAMPLE_ROOT_OFFSET, SampleRoot::size);
+```
+
+A c3sl root has no std430 padding, so it can be smaller than its GLSL form,
+and roots that were aligned back to back can lose their alignment. With a
+misaligned root, the shader reads wrong values, and no call reports an
+error.
+
 ## Data behind the root
 
 A root usually holds addresses of larger arrays. Declare those blocks in the
