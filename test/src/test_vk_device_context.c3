@@ -13,7 +13,8 @@ struct ContextDiagnostics {
 
 fn void count_context_errors(gpu::DebugMessage* message, void* user_data) {
     ContextDiagnostics* diagnostics = (ContextDiagnostics*)user_data;
-    if (message.severity != gpu::DebugMessageSeverity.ERROR) return;
+    // A loader message about a broken layer manifest on the machine is not an error of this test.
+    if (message.severity != gpu::DebugMessageSeverity.ERROR || !message.category.validation) return;
     diagnostics.errors++;
     io::printfn("context validation: %s: %s", message.operation, message.backend_text);
 }

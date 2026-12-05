@@ -1313,7 +1313,7 @@ fn void cross_queue_draw_argument_wait_reaches_exact_submit_scope() @test {
     }
 }
 
-fn void unified_layouts_ignore_readiness_before() @test @if($feature(UNIFIED_LAYOUTS)) {
+fn void unified_layouts_ignore_readiness_before() @test @feat(UNIFIED_LAYOUTS) {
     gpu::Device device = make_submit_test_device();
     defer destroy_test_device(&device)!!;
     gpu::Queue queue = gpu::get_queue(

@@ -107,6 +107,26 @@ Generated work updates the header only; payload bytes are unspecified after
 `cmd_dispatch_generated` or `cmd_draw_generated`, and every direct command
 pushes its own payload again.
 
+A c3sl shader declares its push block as the header, then the payload:
+
+```c3
+struct TintPush {
+    ComputePush{float[<4>]} header;    // the root pointer: here, the output colors
+    TintRoot                payload;   // the bytes of gpu::@inline_root, from offset 8
+}
+
+fn void comp(TintPush push @Push, uint[<3>] id @GlobalInvocationId) @Compute @LocalSize(64, 1, 1) {
+    TintRoot tint = push.payload;
+    push.header.root[tint.material] = tint.tint;
+}
+```
+
+The payload starts at the end of the header: offset 8 after `ComputePush`,
+offset 16 after `GraphicsPush`, when the payload alignment is at most 8. A
+C3 vector such as `Vec4f` has the alignment of its element, so the payload
+members keep the offsets of the host struct: `tint` at 16 and `material` at
+32, as in the GLSL block above.
+
 ## Root records
 
 A root is a std430 struct at a `GpuAddress`. The shader casts the pushed
@@ -313,6 +333,10 @@ SPIR-V as before. The sample index must be below the texture's sample count.
 Texture state follows the usual rule: a sampled-only multisample texture is
 read in the sampled layout.
 
+A c3sl shader calls `shader::fetch_ms` and `shader::fetch_ms_uint`, with the
+same arguments: a `TextureIndex`, the texel, and the sample index.
+`gpu::shader` declares the two multisample views of binding 0.
+
 ## Acceleration structures
 
 Ray-query shaders include `ray_query.glsl`; ray-tracing pipeline shaders
@@ -345,6 +369,12 @@ row-major `vec4` transform rows, packed custom index and mask, packed record
 offset and flags, and a BLAS `GpuAddress`. CPU code packs it with
 `make_acceleration_structure_instance`; shaders use
 `gpu_make_acceleration_structure_instance`.
+
+A c3sl shader calls `shader::init_ray_query`, which starts a ray query on the
+acceleration structure of an `AccelerationStructureIndex`, and
+`shader::make_acceleration_structure_instance`. `c3slc` leaves out what an
+entry point does not reach, so a shader that never uses a ray query does not
+declare binding 5.
 
 ## Indirect records
 
