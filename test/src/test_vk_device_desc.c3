@@ -28,6 +28,7 @@ struct NativeDeviceCreateCapture {
 struct DeviceFeatureChainCapture {
     uint calls;
     bool found_base_features;
+    bool dynamic_indexing_enabled;
     bool sparse_binding;
     bool sparse_image_2d;
     bool sparse_image_3d;
@@ -123,6 +124,9 @@ fn vk::Result capture_device_feature_chain(
             vk::PhysicalDeviceFeatures2* features2 =
                 (vk::PhysicalDeviceFeatures2*)feature;
             capture.found_base_features = true;
+            capture.dynamic_indexing_enabled =
+                features2.features.shader_sampled_image_array_dynamic_indexing == vk::TRUE
+                && features2.features.shader_storage_image_array_dynamic_indexing == vk::TRUE;
             capture.sparse_binding =
                 features2.features.sparse_binding == vk::TRUE;
             capture.sparse_image_2d =
@@ -737,6 +741,8 @@ fn void device_creation_enables_required_native_features() @test {
             "device creation enables all seven required indexing feature bits");
         assert(capture.found_base_features,
             "device creation chains core base features");
+        assert(capture.dynamic_indexing_enabled,
+            "device creation enables dynamic indexing of sampled and storage images");
         assert(!capture.sparse_binding
                 && !capture.sparse_image_2d
                 && !capture.sparse_image_3d

@@ -661,15 +661,17 @@ fn vk::PhysicalDeviceVulkan12Features v12_with_heap_bits() {
         .set_descriptor_binding_update_unused_while_pending(vk::TRUE);
 }
 
-fn vk::PhysicalDeviceFeatures base_with_storage_access() {
+fn vk::PhysicalDeviceFeatures base_with_heap_bits() {
     vk::PhysicalDeviceFeatures base;
-    base.shader_storage_image_read_without_format  = vk::TRUE;
-    base.shader_storage_image_write_without_format = vk::TRUE;
+    base.shader_storage_image_read_without_format    = vk::TRUE;
+    base.shader_storage_image_write_without_format   = vk::TRUE;
+    base.shader_sampled_image_array_dynamic_indexing = vk::TRUE;
+    base.shader_storage_image_array_dynamic_indexing = vk::TRUE;
     return base;
 }
 
 fn void heap_indexing_gate() @test {
-    vk::PhysicalDeviceFeatures base = base_with_storage_access();
+    vk::PhysicalDeviceFeatures base = base_with_heap_bits();
     vk::PhysicalDeviceVulkan12Features full = v12_with_heap_bits();
     assert(gpu::internal::vk::heap_shared_features_supported(&base, &full), "full bits pass the shared gate");
     assert(gpu::internal::vk::heap_indexing_supported(&base, &full), "full bits pass the indexing gate");
@@ -681,6 +683,11 @@ fn void heap_indexing_gate() @test {
 
     vk::PhysicalDeviceFeatures no_storage_access;
     assert(!gpu::internal::vk::heap_shared_features_supported(&no_storage_access, &full), "missing format-less storage access fails the shared gate");
+
+    vk::PhysicalDeviceFeatures no_dynamic_indexing = base_with_heap_bits();
+    no_dynamic_indexing.shader_storage_image_array_dynamic_indexing = vk::FALSE;
+    assert(!gpu::internal::vk::heap_shared_features_supported(&no_dynamic_indexing, &full),
+        "missing dynamic indexing fails the shared gate");
 
     vk::PhysicalDeviceVulkan12Features empty = vk::physical_device_vulkan12features();
     assert(!gpu::internal::vk::heap_shared_features_supported(&base, &empty), "empty 1.2 features fail the shared gate");
