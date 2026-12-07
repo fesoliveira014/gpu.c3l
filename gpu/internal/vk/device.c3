@@ -1542,6 +1542,8 @@ fn gpu::DepthResolveSupport depth_resolve_support(vk::ResolveModeFlags modes) {
 fn bool heap_shared_features_supported(vk::PhysicalDeviceFeatures* base, vk::PhysicalDeviceVulkan12Features* v12) {
     return base.shader_storage_image_read_without_format != 0
         && base.shader_storage_image_write_without_format != 0
+        && base.shader_sampled_image_array_dynamic_indexing != 0
+        && base.shader_storage_image_array_dynamic_indexing != 0
         && v12.runtime_descriptor_array != 0
         && v12.shader_sampled_image_array_non_uniform_indexing != 0
         && v12.shader_storage_image_array_non_uniform_indexing != 0;
@@ -1986,6 +1988,10 @@ fn void? create_logical_device_with_queue_infos(
     features2.features.multi_draw_indirect = vk::TRUE;
     features2.features.shader_storage_image_read_without_format  = vk::TRUE;
     features2.features.shader_storage_image_write_without_format = vk::TRUE;
+    // c3sl declares the DynamicIndexing capability for each heap index that is not a constant
+    // (VUID-StandaloneSpirv-SampledImageArrayDynamicIndexing-10128).
+    features2.features.shader_sampled_image_array_dynamic_indexing = vk::TRUE;
+    features2.features.shader_storage_image_array_dynamic_indexing = vk::TRUE;
 
     state.memory_budget_enabled = device_supports_extension(state.physical_device, "VK_EXT_memory_budget");
     ZString[13] extensions;
