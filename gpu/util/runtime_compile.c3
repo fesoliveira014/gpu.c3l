@@ -35,9 +35,11 @@ fn c3slc::CompiledShaders? compile_shader_file(Allocator allocator, ShaderSource
     return c3slc::compile_shaders(allocator, &options, messages);
 }
 
-<* The shader description of one entry point of a run-time compile. It borrows `shaders` until the
-   pipeline is created. A layout hash that differs from `built` means that a shared struct changed and
-   the program must be built again.
+<* The shader description of one entry point of a run-time compile. Its `spirv` and `reflection`
+   borrow `shaders`: pipeline creation needs them only during the call, but a consumer that keeps the
+   reflection data, such as `resources`, must copy it before it destroys `shaders`. A layout hash that
+   differs from `built` means that a shared struct changed and the program must be built again. A
+   reload that keeps the layout can still change `access_hash` and the reflected offsets.
    @param [&in] shaders : "A result of compile_shader_file."
    @param entry_point : "The name of the entry point."
    @param built : "The reflection data that the program was built with, or null to skip the layout check."

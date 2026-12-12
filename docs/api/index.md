@@ -232,6 +232,10 @@ Functions: `color_blend_disabled`, `alpha_blend`,
 `get_ray_tracing_shader_group_stack_size`, `destroy_pipeline`,
 `get_pipeline_cache_size`, `get_pipeline_cache_data`.
 
+Run-time compile, module `gpu::util` with the feature `GPU_RUNTIME_COMPILE`:
+type `ShaderSource`; faults `ENTRY_POINT_NOT_FOUND`, `LAYOUT_CHANGED`;
+functions `compile_shader_file`, `reload_shader_desc`.
+
 ### [Commands and rendering](commands_and_rendering.md)
 
 Types: `CommandAllocatorHandle`, `CommandAllocator`, `CommandAllocatorDesc`,
