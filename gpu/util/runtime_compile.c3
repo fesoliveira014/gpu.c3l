@@ -7,12 +7,15 @@ import c3slc;
 faultdef ENTRY_POINT_NOT_FOUND, LAYOUT_CHANGED;
 
 <* Borrowed for the call. `search_dirs` must reach every imported module: `c3sl.c3l`, the `gpu`
-   folder of this library, and the program's shared files. `features` are `c3slc -D` flags. *>
+   folder of this library, and the program's shared files. `features` are `c3slc -D` flags.
+   `debug_lines` is `c3slc -g`. `strict_access` is `c3slc --strict-access`: the compile fails when
+   run-time data selects a resource that no `@IndirectAccess` accounts for. *>
 struct ShaderSource {
     String path;
     String[] search_dirs;
     String[] features;
     bool debug_lines;
+    bool strict_access;
 }
 
 <* Compile a c3sl shader file in memory. Destroy the result with c3slc::destroy_compiled_shaders.
@@ -23,10 +26,11 @@ struct ShaderSource {
 fn c3slc::CompiledShaders? compile_shader_file(Allocator allocator, ShaderSource* source, DString* messages) {
     String[1] inputs = { source.path };
     c3slc::CompileOptions options = {
-        .inputs      = inputs[..],
-        .search_dirs = source.search_dirs,
-        .features    = source.features,
-        .debug_lines = source.debug_lines,
+        .inputs        = inputs[..],
+        .search_dirs   = source.search_dirs,
+        .features      = source.features,
+        .debug_lines   = source.debug_lines,
+        .strict_access = source.strict_access,
     };
     return c3slc::compile_shaders(allocator, &options, messages);
 }

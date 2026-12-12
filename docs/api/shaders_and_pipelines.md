@@ -277,7 +277,11 @@ The search directories name the folders of every module that the shader
 imports: the program's shared files, the `gpu` folder of this library for
 `gpu` and `gpu::shader`, and the c3sl support library. On a compile error,
 `compile_shader_file` returns the fault of the compiler, and `messages` holds
-its diagnostics. The shader description borrows `shaders`, and carries the
+its diagnostics. `ShaderSource.debug_lines` is `c3slc -g`.
+`ShaderSource.strict_access` is `c3slc --strict-access`: the compile fails with
+`c3slc::SOURCE_ERRORS` when run-time data selects a resource and no
+`@IndirectAccess` accounts for it, and `messages` names the access. Both are
+off by default. The shader description borrows `shaders`, and carries the
 reflection data of the new entry point.
 
 `reload_shader_desc` compares the layout hash of the new entry point with the
