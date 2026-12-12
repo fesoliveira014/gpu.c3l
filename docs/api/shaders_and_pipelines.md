@@ -306,6 +306,14 @@ sure the compiler is (see the c3sl language definition, section 7). A
 program that keeps this data, for example in a render graph, must copy the
 array and its strings before it destroys `shaders`.
 
+Four methods of `c3sl::ResourceUsage` classify one element. `reads()` and
+`writes()` say whether the entry point may read or write the resource; an
+atomic access does both. `is_resolved()` is false when run-time data that the
+compiler cannot follow selects the resource. `requires_conservative_tracking()`
+is true when the element stands for more than one resource, such as each
+element of a resource array: make each of them ready. An element that is not
+resolved always needs this.
+
 Two hashes describe a reload:
 
 - `layout_hash` covers the layout of the shared structs that the entry point
