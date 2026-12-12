@@ -50,9 +50,9 @@ SPIR-V has no capability for the scalar block layout. A c3sl binding gives
 
 A c3sl binding also gives `<ENTRY>_REFLECTION`, the reflection data of the
 entry point. Pass its address in `ShaderDesc.reflection`; the field is
-optional. Pipeline creation then takes `needs_scalar_block_layout` from it,
-and returns `SHADER_INVALID` when its stage, workgroup size, push block size,
-or bindings differ from the SPIR-V. The pipeline also keeps the alignment of
+optional and borrowed for the call. Pipeline creation then takes
+`needs_scalar_block_layout` from it, and returns `SHADER_INVALID` when its
+stage, workgroup size, push block size, or bindings differ from the SPIR-V. The pipeline also keeps the alignment of
 each GPU pointer in the push block, and safe builds check each pushed address
 against it (see [compute commands](commands_and_rendering.md#compute)):
 
@@ -277,8 +277,11 @@ The search directories name the folders of every module that the shader
 imports: the program's shared files, the `gpu` folder of this library for
 `gpu` and `gpu::shader`, and the c3sl support library. On a compile error,
 `compile_shader_file` returns the fault of the compiler, and `messages` holds
-its diagnostics. The shader description borrows `shaders`, and carries the
-reflection data of the new entry point.
+its diagnostics. `ShaderSource.debug_lines` is `c3slc -g`.
+`ShaderSource.strict_access` is `c3slc --strict-access`: the compile fails with
+`c3slc::SOURCE_ERRORS` when run-time data selects a resource and no
+`@IndirectAccess` accounts for it, and `messages` names the access. Both are
+off by default.
 
 `reload_shader_desc` compares the layout hash of the new entry point with the
 hash of the binding that the program was built with. The hash covers the
@@ -289,6 +292,34 @@ shared struct, or starts to use another one in GPU memory, returns
 returns `gpu::util::ENTRY_POINT_NOT_FOUND`. The example
 [`shader_reload`](https://github.com/fesoliveira014/gpu.c3l/blob/main/examples/shader_reload/src/main.c3) watches a shader
 file and reloads it when it changes.
+
+### Reflection after a reload
+
+The shader description borrows `shaders`: its `spirv` and its `reflection`
+point into the compile result. Pipeline creation reads them only during the
+call, so `shaders` can be destroyed after the pipeline exists. The reflection
+data of a binding is a constant and stays valid.
+
+The reflection data also lists the resources that the entry point uses, in
+`reflection.resources`: the member that selects each one, its access, and how
+sure the compiler is (see the c3sl language definition, section 7). A
+program that keeps this data, for example in a render graph, must copy the
+array and its strings before it destroys `shaders`.
+
+Two hashes describe a reload:
+
+- `layout_hash` covers the layout of the shared structs that the entry point
+  uses in GPU memory. `reload_shader_desc` refuses a reload that changes it.
+- `access_hash` covers the resources and their access. A reload that keeps
+  the layout can change it, for example when a texture that the shader
+  sampled is now loaded as a storage image. Compare it with the value that
+  the program saw before, to know that the resource access changed.
+
+Neither hash covers the offsets of a struct of the shader file. So a program
+that keeps the reflected offsets must read them again from the new
+reflection data after each reload, also when both hashes are the same. What
+to do with a changed access, such as rebuilding a render graph, is the
+decision of the program.
 
 ## Faults
 
