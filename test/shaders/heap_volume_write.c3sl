@@ -5,7 +5,10 @@ import c3sl, gpu, gpu::shader, gpu_test;
    Then reads each written texel back into `root.output_gpu`: first the volume, then the image. *>
 fn void comp(ComputePush{VolumeHeapRoot} push @Push, uint[<3>] p @GlobalInvocationId) @Compute @LocalSize(4, 4, 1) {
     VolumeHeapRoot root = push.root.load();
-    if (p.x >= root.width || p.y >= root.height || p.z >= root.depth) return;
+    int[<3>] volume_size = shader::storage_size_3d(root.texture_3d_index);
+    if (volume_size.x != (int)root.width || volume_size.y != (int)root.height || volume_size.z != (int)root.depth) return;
+    if ((int)p.x >= volume_size.x || (int)p.y >= volume_size.y || (int)p.z >= volume_size.z) return;
+
     GpuPtr{float[<4>]} output = { root.output_gpu };
     uint area = root.width * root.height;
     float[<4>] volume_value = { (float)p.x / 255.0f, (float)p.y / 255.0f, (float)p.z / 255.0f, 1.0f };
@@ -13,6 +16,11 @@ fn void comp(ComputePush{VolumeHeapRoot} push @Push, uint[<3>] p @GlobalInvocati
     c3sl::memory_barrier(IMAGE);
     output[p.z * area + p.y * root.width + p.x] = shader::load_storage_3d(root.texture_3d_index, (int[<3>])p);
     if (p.z != 0) return;
+
+    int[<2>] image_size = shader::storage_size_2d(root.texture_2d_index);
+    if (image_size.x != (int)root.width || image_size.y != (int)root.height) return;
+    if ((int)p.x >= image_size.x || (int)p.y >= image_size.y) return;
+
     float[<4>] image_value = { (float)p.x / 255.0f, (float)p.y / 255.0f, 17.0f / 255.0f, 1.0f };
     shader::store_storage(root.texture_2d_index, (int[<2>])p.xy, image_value);
     c3sl::memory_barrier(IMAGE);

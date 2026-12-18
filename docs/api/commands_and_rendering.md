@@ -535,7 +535,7 @@ command list; label text is borrowed only for the begin call.
 | Cause | Fault |
 |---|---|
 | wrong token phase or unbalanced pass | `COMMAND_RECORDING_ERROR` |
-| unusable pipeline snapshot or incompatible implementation state | `INVALID_RESOURCE_STATE` |
+| unusable pipeline snapshot, incompatible implementation state or misaligned buffer offset in a texture copy | `INVALID_RESOURCE_STATE` |
 | unavailable capability or native procedure | `UNSUPPORTED_FEATURE` |
 | every unit held by unsubmitted lists, or geometry capacity exceeded | `COMMAND_ALLOCATOR_CAPACITY_EXCEEDED` |
 | generated reservation exceeded | `GENERATED_SCRATCH_EXHAUSTED` |

@@ -2064,6 +2064,8 @@ fn void? cmd_fill_buffer(CommandList* commands, GpuSpan dst, uint value) {
    extent selects the remainder from the origin. `desc.row_length_texels` must
    be zero or at least the copy width, and the buffer span must hold the whole
    copy. These rules read texture state, so a violation panics in safe builds.
+   The resolved buffer offset must be a multiple of four and of the aspect's
+   texel block size. A misaligned offset returns INVALID_RESOURCE_STATE in all builds.
    @param commands : "Live recording token."
    @param desc : "Borrowed source-span and destination-texture region."
    @return "Success, or a recoverable command fault."
@@ -2100,6 +2102,8 @@ fn void? cmd_clear_color_texture(CommandList* commands, ColorTextureClear* desc)
    extent selects the remainder from the origin. `desc.row_length_texels` must
    be zero or at least the copy width, and the buffer span must hold the whole
    copy. These rules read texture state, so a violation panics in safe builds.
+   The resolved buffer offset must be a multiple of four and of the aspect's
+   texel block size. A misaligned offset returns INVALID_RESOURCE_STATE in all builds.
    @param commands : "Live recording token."
    @param desc : "Borrowed source-texture and destination-span region."
    @return "Success, or a recoverable command fault."

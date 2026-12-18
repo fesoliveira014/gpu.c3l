@@ -472,26 +472,30 @@ fn void color_clear_and_image_offsets_validate_the_physical_subresource() @test 
     volume.format = gpu::Format.RGBA16_FLOAT;
     volume.usage.transfer_dst = false;
     assert(!@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
-    foreach (offset : (usz[*]){ 0, 4, 8, 12, 16 }) {
-        vk::ResolvedSpan span = { .size = 1024, .offset = offset };
-        vk::BufferImageCopy? copy = vk::resolve_texture_copy_region(
-            resolved:          &span,
-            slot:              &volume,
-            row_length_texels: 0,
-            mip:               0,
-            base_layer:        0,
-            layer_count:       0,
-            x:                 0,
-            y:                 0,
-            z:                 0,
-            width:             1,
-            height:            1,
-            depth:             1,
-        );
-        if (offset % 8) {
-            assert(@catch(copy) == gpu::INVALID_RESOURCE_STATE);
-        } else {
-            assert(copy!!.buffer_offset == offset);
+    foreach (format : (gpu::Format[2]){ R8_UNORM, RGBA16_FLOAT }) {
+        volume.format = format;
+        usz expected_alignment = format == R8_UNORM ? 4 : 8;
+        foreach (offset : (usz[*]){ 0, 2, 4, 8, 12, 16 }) {
+            vk::ResolvedSpan span = { .size = 1024, .offset = offset };
+            vk::BufferImageCopy? copy = vk::resolve_texture_copy_region(
+                resolved:          &span,
+                slot:              &volume,
+                row_length_texels: 0,
+                mip:               0,
+                base_layer:        0,
+                layer_count:       0,
+                x:                 0,
+                y:                 0,
+                z:                 0,
+                width:             1,
+                height:            1,
+                depth:             1,
+            );
+            if (offset % expected_alignment) {
+                assert(@catch(copy) == gpu::INVALID_RESOURCE_STATE);
+            } else {
+                assert(copy!!.buffer_offset == offset);
+            }
         }
     }
 }

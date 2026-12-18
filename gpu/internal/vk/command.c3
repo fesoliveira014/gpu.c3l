@@ -5,6 +5,7 @@ import gpu @public;
 import vk;
 import vma;
 import std::thread;
+import std::math;
 import std::core::env;
 import std::core::mem;
 import std::atomic;
@@ -1604,8 +1605,7 @@ fn vk::BufferImageCopy? resolve_texture_copy_region(
     gpu::internal::FormatBlock block = gpu::internal::format_aspect_block(slot.format, aspect);
     assert(block.bytes != 0, "the copy aspect must have a non-zero texel block size");
 
-    usz alignment = gpu::internal::format_is_depth_stencil(slot.format) ? 4 : block.bytes;
-    if (!alignment || resolved.offset % 4 || resolved.offset % alignment) return gpu::INVALID_RESOURCE_STATE~;
+    if (resolved.offset % math::max((usz)4, block.bytes)) return gpu::INVALID_RESOURCE_STATE~;
 
     usz row_texels = row_length_texels == 0 ? width : row_length_texels;
     usz row_blocks = (row_texels + block.width - 1) / block.width;
@@ -1763,8 +1763,7 @@ fn void? vk_cmd_clear_color_texture(CommandRecord* commands, gpu::ColorTextureCl
     if (commands.state != gpu::internal::CommandState.RECORDING) return gpu::COMMAND_RECORDING_ERROR~;
 
     VkDeviceState* state = commands.device_state;
-    TextureSlot* texture = state.textures.find(desc.texture);
-    if (!texture) return gpu::INVALID_RESOURCE_STATE~;
+    TextureSlot* texture = state.textures.get(desc.texture);
 
     vk::ImageSubresourceRange range = color_clear_range(texture, commands.queue.roles, desc)!;
     vk::ClearColorValue value = clear_color_to_vk(texture.format, desc.color);

@@ -1060,8 +1060,18 @@ fn void check_heap_telemetry(gpu::Device* device) {
     gpu::AllocationDesc desc = { .size = 1024 * 1024, .memory_class = GPU_PRIVATE, .access = state.selected_queue_roles };
     gpu::GpuAllocation probe = gpu::allocate_memory(device, &desc)!!;
     uint selected = state.allocations.get(probe).backing.allocation_info.memory_type;
-    gpu::free_allocation(device, &probe)!!;
     uint actual = memory.memory_types[selected].heap_index;
+    gpu::MemoryStats placed = gpu::get_memory_stats(device);
+    assert(actual < placed.heap_count);
+    assert(placed.heaps[actual].allocation_bytes >= initial.heaps[actual].allocation_bytes + desc.size);
+    if (initial.device_heap_known) {
+        assert(placed.device_heap_known && placed.device_heap == initial.device_heap);
+        if (actual != initial.device_heap) {
+            // VMA may fall back. The snapshot must still charge the allocation to the selected heap.
+            assert(placed.heaps[initial.device_heap].allocation_bytes == initial.heaps[initial.device_heap].allocation_bytes);
+        }
+    }
+    gpu::free_allocation(device, &probe)!!;
     io::printfn("HEAP_CONTROL type %d heap %d flags %x", selected, actual, (uint)memory.memory_heaps[actual].flags);
     uint[vk::MAX_QUEUE_FAMILIES] families;
     uint count = vk::used_queue_families(state, families[..]);

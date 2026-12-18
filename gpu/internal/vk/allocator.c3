@@ -46,6 +46,7 @@ fn uint? preferred_heap_index(vk::PhysicalDeviceMemoryProperties* properties, ui
 fn void select_device_heap(VkDeviceState* state) {
     state.device_heap_known = false;
     state.device_heap = 0;
+
     vk::PhysicalDeviceMemoryProperties properties;
     vk::get_physical_device_memory_properties(state.physical_device, &properties);
 
@@ -58,6 +59,7 @@ fn void select_device_heap(VkDeviceState* state) {
         acceleration_structures_enabled: state.acceleration_structures_enabled,
         ray_tracing_pipelines_enabled:   state.ray_tracing_pipelines_enabled,
     );
+
     vma::AllocationCreateInfo allocation = memory_class_to_vma(desc.memory_class);
     uint index;
     if (state.allocator.find_memory_type_index_for_buffer_info(&buffer, &allocation, &index) != vk::Result.SUCCESS) return;
