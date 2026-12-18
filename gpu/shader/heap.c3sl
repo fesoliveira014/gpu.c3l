@@ -22,6 +22,23 @@ fn float[<4>] fetch(TextureIndex texture, int[<2>] texel, int lod) {
     return texture_heap[slot(texture.value)].fetch(texel, lod);
 }
 
+<* Fetch one texel at a selected mip of a sampled volume. *>
+fn float[<4>] fetch_3d(TextureIndex texture, int[<3>] texel, int lod) {
+    return texture_3d_heap[slot(texture.value)].fetch(texel, lod);
+}
+
+<* Dimensions of a sampled mip. *>
+fn int[<2>] size_2d(TextureIndex texture, int lod) => texture_heap[slot(texture.value)].size(lod);
+
+<* Dimensions of a sampled volume mip. *>
+fn int[<3>] size_3d(TextureIndex texture, int lod) => texture_3d_heap[slot(texture.value)].size(lod);
+
+<* Dimensions of a storage view. *>
+fn int[<2>] storage_size_2d(TextureIndex texture) => storage_heap[slot(texture.value)].size();
+
+<* Dimensions of a storage volume view. *>
+fn int[<3>] storage_size_3d(TextureIndex texture) => storage_3d_heap[slot(texture.value)].size();
+
 fn uint fetch_uint(TextureIndex texture, int[<2>] texel, int lod) {
     return utexture_heap[slot(texture.value)].fetch(texel, lod).x;
 }

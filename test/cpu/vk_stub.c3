@@ -1907,6 +1907,10 @@ fn void? vk_cmd_fill_buffer(
     return gpu::UNSUPPORTED_FEATURE~;
 }
 
+fn void? vk_cmd_clear_color_texture(CommandRecord* commands, gpu::ColorTextureClear* desc) {
+    return gpu::UNSUPPORTED_FEATURE~;
+}
+
 fn void? vk_cmd_copy_buffer_to_texture(
     CommandRecord* commands,
     gpu::BufferTextureCopyDesc* desc,

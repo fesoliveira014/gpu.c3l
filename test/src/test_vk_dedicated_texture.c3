@@ -485,6 +485,13 @@ fn void dedicated_texture_reports_device_local_memory() @test {
         slot.raw_allocation,
         &properties,
     );
+    vk::PhysicalDeviceMemoryProperties memory;
+    vk::get_physical_device_memory_properties(state.physical_device, &memory);
+    gpu::MemoryStats stats = gpu::get_memory_stats(&device);
+    uint actual = memory.memory_types[slot.raw_info.memory_type].heap_index;
+    assert(actual < stats.heap_count && stats.heaps[actual].allocation_bytes >= info.size);
+    if (info.device_local) assert(stats.heaps[actual].device_local);
+
     assert(info.device_local
             == (((uint)properties & (uint)vk::MemoryPropertyFlagBits.DEVICE_LOCAL_BIT) != 0),
         "device_local reports the selected memory type for dedicated textures");

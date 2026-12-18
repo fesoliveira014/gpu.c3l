@@ -123,6 +123,8 @@ struct VkDeviceState @public {
     gpu::DebugMessageCallback  debug_callback;
     void*                      debug_user_data;
     bool                       memory_budget_enabled;
+    bool                       device_heap_known;
+    uint                       device_heap;
     bool                       draw_indirect_count;
     bool                       scalar_block_layout;
     bool                       int64_buffer_atomics;
@@ -1161,6 +1163,7 @@ fn gpu::Device? create_vk_device_from_runtime(
     }
 
     create_vk_allocator(state)!;
+    select_device_heap(state);
     reach_device_creation_checkpoint(probe, DeviceCreationCheckpoint.ALLOCATOR)!;
     state.allocations.owner = gpu::internal::resource_owner_tag(
         state.resource_owner,

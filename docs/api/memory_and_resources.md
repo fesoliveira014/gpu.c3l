@@ -161,7 +161,21 @@ of three device tables:
   structures. It is 0 on a device created without ray queries or ray-tracing
   pipelines.
 
-Numbers are advisory under concurrent allocation.
+Numbers are advisory under concurrent allocation. When `memory_budget_supported`
+is true, each query reads the driver's current usage and budget. Otherwise
+those values are allocator estimates. Allocation counts and block totals always
+come from the allocator. Check each heap's `device_local` flag independently.
+
+When `device_heap_known` is true, `device_heap` names the preferred local
+heap for GPU-private buffers. A supported sampled storage image must also
+prefer that heap. The device resolves this once during creation without
+allocating GPU memory. Heap zero is a valid choice. The estimate can be
+unknown on a device with budget reporting, and actual placement can vary.
+
+`TextureFormatFeatures.storage_read_without_format` and
+`storage_write_without_format` give independent access directions for
+unformatted storage images. Use `supports_texture_desc` to check the full
+combination of format, shape and usage.
 
 ## Textures
 

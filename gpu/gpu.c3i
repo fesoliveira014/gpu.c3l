@@ -859,6 +859,7 @@ struct MemoryHeapBudget {
     ulong budget;
     ulong allocation_bytes;
     ulong block_bytes;
+    bool  device_local;
 }
 
 // Device memory snapshot. `heaps[0..heap_count]` are valid.
@@ -871,6 +872,9 @@ struct MemoryHeapBudget {
 struct MemoryStats {
     MemoryHeapBudget[MAX_MEMORY_HEAPS] heaps;
     uint  heap_count;
+    uint  device_heap;
+    bool  device_heap_known;
+    bool  memory_budget_supported;
     ulong texture_count;
     ulong live_allocation_count;
     ulong texture_view_count;
@@ -980,6 +984,8 @@ bitstruct TextureFormatFeatures : uint {
     bool transfer_src  : 4;
     bool transfer_dst  : 5;
     bool linear_filter : 6;
+    bool storage_read_without_format  : 7;
+    bool storage_write_without_format : 8;
 }
 
 <* Texture sample counts implemented end-to-end by the backend, measured with
@@ -1768,6 +1774,17 @@ union ClearColor {
     uint[4]  uint_rgba;
 }
 $assert ClearColor::size == 16;
+
+<* Clear a whole color mip. A zero layer count clears the remaining layers.
+   A 3D mip has one array layer and includes every depth slice. *>
+struct ColorTextureClear {
+    TextureHandle texture;
+    ClearColor    color;
+    bool          unsigned_integer;
+    uint          mip;
+    uint          base_layer;
+    uint          layer_count;
+}
 
 <* Depth and stencil clear values; depth in [0, 1]. *>
 struct ClearDepth {

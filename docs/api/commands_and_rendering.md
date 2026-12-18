@@ -130,7 +130,17 @@ blocks: `x`, `y`, and `row_length_texels` are block multiples; `width` and
 `height` are block multiples or reach the mip edge; a row holds
 `ceil(row_texels / 4)` blocks and a slice `ceil(height / 4)` rows, so a 1x1
 tail mip still occupies one block. The span offset is a multiple of the
-texel or block byte size and of four.
+texel or block byte size and of four. Misaligned buffer offsets return
+`INVALID_RESOURCE_STATE` before either copy direction records commands.
+
+`cmd_clear_color_texture` clears a whole mip of an uncompressed color
+texture with transfer-destination usage. Supply a `ColorTextureClear`.
+The default range covers every layer of mip zero. A zero layer count
+extends to the end from the selected base layer. A volume clears all
+depth slices. Set `unsigned_integer` and use `color.uint_rgba` for unsigned
+formats. Use `color.rgba` for floating and normalized formats. Record on
+a graphics or compute queue outside a pass, with the same destination
+layout and synchronization as a buffer upload.
 
 `cmd_copy_texture` copies one region between two textures of equal format and
 sample count. The source needs `transfer_src` usage and the destination

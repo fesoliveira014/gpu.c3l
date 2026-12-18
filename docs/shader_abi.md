@@ -314,7 +314,8 @@ sampler index lives until the device is destroyed.
 A c3sl shader imports `gpu::shader`
 (`gpu/shader/heap.c3sl`). The module declares the same heap bindings and
 the same helper functions, with C3 names: `sample_2d`, `sample_2d_implicit`,
-`sample_3d`, `sample_cube`, `sample_shadow_2d`, `fetch_uint`,
+`sample_3d`, `sample_cube`, `sample_shadow_2d`, `fetch_uint`, `fetch_3d`,
+`size_2d`, `size_3d`, `storage_size_2d`, `storage_size_3d`,
 `load_storage`, `store_storage`, and their `_3d` forms. The helpers take a
 `TextureIndex` and a `SamplerIndex`.
 
