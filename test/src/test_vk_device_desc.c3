@@ -1437,6 +1437,13 @@ fn void adapter_desc_creation_reuses_runtime_discovery() @test {
             "the device inherits runtime Vulkan validation layers"
         );
         gpu::DeviceCaps caps = gpu::get_device_caps(&device);
+        gpu::AdapterLimits limits = gpu::get_adapter_info(&adapter).limits;
+        assert(caps.max_compute_work_group_size.x == limits.max_compute_work_group_size.x
+            && caps.max_compute_work_group_size.y == limits.max_compute_work_group_size.y
+            && caps.max_compute_work_group_size.z == limits.max_compute_work_group_size.z);
+        assert(caps.max_compute_work_group_invocations == limits.max_compute_work_group_invocations);
+        assert(caps.max_compute_shared_memory_size == limits.max_compute_shared_memory_size);
+        assert(caps.non_coherent_atom_size == limits.non_coherent_atom_size);
         assert(
             gpu::internal::vk::device_dispatch_supports_dynamic_color(
                 &device_state.device_dispatch,

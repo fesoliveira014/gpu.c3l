@@ -534,6 +534,12 @@ struct DeviceCaps {
     uint max_push_constant_size;
     // Selected-device direct-dispatch work-group count limit per axis.
     Vec3u max_compute_work_group_count;
+    // Local size limits apply to one workgroup, before dispatch.
+    Vec3u max_compute_work_group_size;
+    uint  max_compute_work_group_invocations;
+    uint  max_compute_shared_memory_size;
+    // Independent non-coherent mapped ranges must not share an atom.
+    usz   non_coherent_atom_size;
     // Selected-device limit for one multi-draw indirect command.
     uint max_draw_indirect_count;
     // Selected-device limit for one generated-work execution.
@@ -597,6 +603,12 @@ struct AdapterLimits {
     uint  max_color_attachments;
     uint  max_push_constant_size;
     Vec3u max_compute_work_group_count;
+    // Local size limits apply to one workgroup, before dispatch.
+    Vec3u max_compute_work_group_size;
+    uint  max_compute_work_group_invocations;
+    uint  max_compute_shared_memory_size;
+    // Independent non-coherent mapped ranges must not share an atom.
+    usz   non_coherent_atom_size;
     uint  max_draw_indirect_count;
 }
 

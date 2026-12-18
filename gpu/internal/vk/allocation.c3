@@ -690,7 +690,7 @@ fn NonCoherentRange? mapped_allocation_range(
         offset:          span.offset,
         size:            span.size,
         allocation_size: allocation_size,
-        atom_size:       state.non_coherent_atom_size,
+        atom_size:       state.caps.non_coherent_atom_size,
     );
 }
 

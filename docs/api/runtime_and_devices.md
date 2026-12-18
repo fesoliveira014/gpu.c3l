@@ -185,6 +185,12 @@ uint max_targets = caps.max_color_attachments;
 - `texture_heap_capacity`, `sampler_heap_capacity`, `max_color_attachments`,
   `max_push_constant_size`, `max_compute_work_group_count`,
   `max_draw_indirect_count`, `max_generated_work_count`;
+- limits shared with `AdapterLimits` for checking a compute shader's local dimensions
+  (`max_compute_work_group_size`), their product (`max_compute_work_group_invocations`)
+  and its workgroup storage in bytes (`max_compute_shared_memory_size`). Dispatch
+  counts use the separate `max_compute_work_group_count` limit;
+- `non_coherent_atom_size` in bytes, also in `AdapterLimits`. Align independently
+  accessed mapped-memory slices to separate atoms when using non-coherent memory;
 - `max_sampler_lod_bias`, `max_sampler_anisotropy` (0 means unsupported);
 - `timestamps` (`TimestampCaps`), `sparse_textures` (`SparseTextureCaps`);
 - `acceleration_structures`, `ray_queries`, `ray_tracing_pipelines`,

@@ -112,7 +112,7 @@ fn gpu::GpuSpan init_mapped_visibility_fixture(
     bool mapped,
 ) {
     fixture.state.resource_owner = ALLOCATION_TEST_OWNER;
-    fixture.state.non_coherent_atom_size = 64;
+    fixture.state.caps.non_coherent_atom_size = 64;
     fixture.state.allocations.owner = gpu::internal::resource_owner_tag(
         ALLOCATION_TEST_OWNER,
         gpu::internal::ResourceOwnerKind.ALLOCATION,
