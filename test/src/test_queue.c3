@@ -56,6 +56,7 @@ fn void queue_queries_return_device_owned_identities() @test {
     assert(queue_roles_are_all(first_graphics.roles), "queue token reports all supported semantic roles");
 
     gpu::QueueInfo info = gpu::get_queue_info(&first, first_graphics);
+    assert(info.supports_compute);
     assert(info.id == 0, "queue info reports the device-local identity");
     assert(queue_roles_are_all(info.roles), "queue info reports aliased semantic roles");
 
@@ -72,6 +73,7 @@ fn void queue_queries_preserve_distinct_compute_identity() @test {
         transfer_aliases_compute:  false,
     );
 
+    selection.compute_capable[selection.graphics_id] = true;
     gpu::Device device = gpu::internal::register_device(
         state:  &state,
         caps:   { .async_compute = true },
@@ -82,6 +84,8 @@ fn void queue_queries_preserve_distinct_compute_identity() @test {
     gpu::Queue compute = gpu::get_queue(&device, gpu::QueueKind.COMPUTE);
     gpu::Queue transfer = gpu::get_queue(&device, gpu::QueueKind.TRANSFER);
     assert(graphics != compute, "distinct compute receives its own queue identity");
+    gpu::QueueInfo info = gpu::get_queue_info(&device, graphics);
+    assert(!info.roles.compute && info.supports_compute, "dispatch support is independent of the selected compute role");
     assert(graphics == transfer, "aliased transfer shares the graphics queue identity");
     assert(queue_roles_are_graphics_transfer(graphics.roles), "graphics identity reports aliased transfer role");
     assert(queue_roles_are_compute(compute.roles), "compute identity reports only compute role");
@@ -117,6 +121,8 @@ fn void selected_queue_roles_round_trip_canonical_identities() @test {
     assert(graphics != compute, "distinct native choices publish distinct identities");
     assert(graphics == transfer, "aliased native choices share one identity");
     assert(gpu::get_queue_info(&device, graphics).id == graphics.id);
+    assert(!gpu::get_queue_info(&device, graphics).supports_compute);
+    assert(gpu::get_queue_info(&device, compute).supports_compute);
     assert(gpu::get_device_caps(&device).queues.graphics);
     assert(gpu::get_device_caps(&device).queues.compute);
     assert(gpu::get_device_caps(&device).queues.transfer);

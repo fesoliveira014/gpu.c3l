@@ -893,6 +893,11 @@ fn void? bind_queue_completion_role(
         state.physical_device,
         native_queue_family(native_id),
     )!;
+
+    selection.compute_capable[identity] = queue_flags_include(
+        completion.queue_flags,
+        vk::QueueFlagBits.COMPUTE_BIT,
+    );
     completion.native_id = native_id;
     completion.bound = true;
     vk::get_device_queue(

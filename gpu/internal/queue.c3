@@ -22,6 +22,7 @@ struct QueueSelection @private {
     ushort compute_id;
     ushort transfer_id;
     QueueRoles[MAX_SELECTED_QUEUE_IDENTITIES] identity_roles;
+    bool[MAX_SELECTED_QUEUE_IDENTITIES]        compute_capable;
 }
 
 fn Device completion_point_device(CompletionPoint point) @private {

@@ -672,10 +672,12 @@ struct Queue {
     QueueRoles roles;
 }
 
-<* Stable device-local identity and supported roles for a live queue. *>
+<* The selected roles and actual command support of one live native queue. *>
 struct QueueInfo {
     uint       id;
     QueueRoles roles;
+    // The family can dispatch even when another queue owns the semantic compute role.
+    bool       supports_compute;
 }
 
 <* Semantic queues required at device creation. A marked distinct role must be

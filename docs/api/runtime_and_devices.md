@@ -218,6 +218,11 @@ if (graphics == compute) { /* roles alias one native queue */ }
 gpu::QueueInfo info = gpu::get_queue_info(&device, compute);
 ```
 
+`QueueInfo.roles` lists the semantic roles assigned to the native queue.
+`QueueInfo.supports_compute` reports the queue family's ability to dispatch.
+Check it before borrowing the graphics queue for compute work. A separate
+compute queue can be selected even when both families support dispatch.
+
 `Queue` is a borrowed value: copy it freely, compare it with `==`. `kind`
 must be a role listed in `DeviceCaps.queues`. Compute may alias graphics;
 transfer may alias either.

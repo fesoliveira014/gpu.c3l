@@ -860,6 +860,12 @@ fn void queue_alias_matches_async_compute_cap() @test {
         gpu::internal::device_slots[device.index].data.state;
     gpu::DeviceCaps caps = gpu::get_device_caps(&device);
 
+    gpu::Queue graphics = gpu::get_queue(&device, gpu::QueueKind.GRAPHICS);
+    gpu::QueueInfo info = gpu::get_queue_info(&device, graphics);
+    vk::QueueFlags flags = vk::query_queue_family_flags(state.physical_device, state.graphics_family)!!;
+    assert(info.supports_compute == (((uint)flags & QF_C) != 0));
+    assert(info.roles.compute == !caps.async_compute);
+
     assert(state.compute_queue_distinct == caps.async_compute);
     assert((state.compute_queue == state.graphics_queue) == !caps.async_compute);
     uint expected_index = state.compute_queue_distinct
