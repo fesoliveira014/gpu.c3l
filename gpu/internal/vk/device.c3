@@ -119,7 +119,6 @@ struct VkDeviceState @public {
     uint                       transfer_completion_id;
     gpu::DeviceCaps            caps;
     ulong                      max_timeline_semaphore_value_difference;
-    usz                        non_coherent_atom_size;
     bool                       debug_names;
     gpu::DebugMessageCallback  debug_callback;
     void*                      debug_user_data;
@@ -1268,7 +1267,6 @@ fn gpu::Device? create_vk_device_from_runtime(
         physical_device:         state.physical_device,
         inputs:                  &caps_inputs,
         max_timeline_difference: &state.max_timeline_semaphore_value_difference,
-        non_coherent_atom_size:  &state.non_coherent_atom_size,
     );
     state.caps.depth_stencil_format = select_depth_stencil_format(state.physical_device);
     state.caps.timestamps = query_timestamp_caps(
@@ -2099,7 +2097,6 @@ fn gpu::DeviceCaps build_caps(
     vk::PhysicalDevice physical_device,
     CapsInputs* inputs,
     ulong* max_timeline_difference,
-    usz* non_coherent_atom_size,
 ) @private {
     vk::PhysicalDeviceDepthStencilResolveProperties resolve_props =
         vk::physical_device_depth_stencil_resolve_properties();
@@ -2115,7 +2112,6 @@ fn gpu::DeviceCaps build_caps(
     vk::PhysicalDeviceProperties props = props2.properties;
     *max_timeline_difference =
         timeline_props.max_timeline_semaphore_value_difference;
-    *non_coherent_atom_size = (usz)props.limits.non_coherent_atom_size;
     return (gpu::DeviceCaps){
         .presentation_enabled       = inputs.presentation_enabled,
         .draw_indirect_count        = v12.draw_indirect_count != 0,
@@ -2175,6 +2171,14 @@ fn gpu::DeviceCaps build_caps(
             .y = props.limits.max_compute_work_group_count[1],
             .z = props.limits.max_compute_work_group_count[2],
         },
+        .max_compute_work_group_size = {
+            props.limits.max_compute_work_group_size[0],
+            props.limits.max_compute_work_group_size[1],
+            props.limits.max_compute_work_group_size[2],
+        },
+        .max_compute_work_group_invocations = props.limits.max_compute_work_group_invocations,
+        .max_compute_shared_memory_size     = props.limits.max_compute_shared_memory_size,
+        .non_coherent_atom_size             = (usz)props.limits.non_coherent_atom_size,
         .max_draw_indirect_count    = props.limits.max_draw_indirect_count,
         .max_generated_work_count   = inputs.generated_work.max_count,
         .max_sampler_lod_bias       = props.limits.max_sampler_lod_bias,

@@ -186,6 +186,14 @@ fn void initialize_adapter(
                 limits.max_compute_work_group_count[1],
                 limits.max_compute_work_group_count[2],
             },
+            .max_compute_work_group_size = {
+                limits.max_compute_work_group_size[0],
+                limits.max_compute_work_group_size[1],
+                limits.max_compute_work_group_size[2],
+            },
+            .max_compute_work_group_invocations = limits.max_compute_work_group_invocations,
+            .max_compute_shared_memory_size     = limits.max_compute_shared_memory_size,
+            .non_coherent_atom_size             = (usz)limits.non_coherent_atom_size,
             .max_draw_indirect_count = limits.max_draw_indirect_count,
         },
     };

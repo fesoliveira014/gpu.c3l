@@ -146,6 +146,12 @@ fn void device_create_destroy() @test {
         "reported indirect draw-count limit matches the selected physical device"
     );
     assert(gpu::get_device_caps(&device).max_push_constant_size >= gpu::RootPush::size, "push-constant limit contains RootPush");
+    assert(caps.max_compute_work_group_size.x == props.limits.max_compute_work_group_size[0]
+        && caps.max_compute_work_group_size.y == props.limits.max_compute_work_group_size[1]
+        && caps.max_compute_work_group_size.z == props.limits.max_compute_work_group_size[2]);
+    assert(caps.max_compute_work_group_invocations == props.limits.max_compute_work_group_invocations);
+    assert(caps.max_compute_shared_memory_size == props.limits.max_compute_shared_memory_size);
+    assert(caps.non_coherent_atom_size == (usz)props.limits.non_coherent_atom_size);
     uint device_index = device.index;
     destroy_test_device(&device)!!;
     assert(gpu::internal::device_slots[device_index].data.state == null,

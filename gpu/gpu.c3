@@ -480,9 +480,11 @@ fn QueueInfo get_queue_info(Device* device, Queue queue) {
         gpu::internal::begin_device_operation(device);
     defer gpu::internal::end_device_operation(&operation);
     gpu::internal::validate_queue(&operation, device, queue);
+
     return {
-        .id    = queue.id,
-        .roles = queue.roles,
+        .id               = queue.id,
+        .roles            = queue.roles,
+        .supports_compute = queue.roles.compute || operation.data.queues.compute_capable[queue.id],
     };
 }
 

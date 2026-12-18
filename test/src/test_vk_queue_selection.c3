@@ -860,6 +860,19 @@ fn void queue_alias_matches_async_compute_cap() @test {
         gpu::internal::device_slots[device.index].data.state;
     gpu::DeviceCaps caps = gpu::get_device_caps(&device);
 
+    uint[3] families = { state.graphics_family, state.compute_family, state.transfer_family };
+    foreach (index, kind : (gpu::QueueKind[3]){ GRAPHICS, COMPUTE, TRANSFER }) {
+        gpu::Queue queue = gpu::get_queue(&device, kind);
+        gpu::QueueInfo info = gpu::get_queue_info(&device, queue);
+        vk::QueueFlags flags = vk::query_queue_family_flags(state.physical_device, families[index])!!;
+        bool supported = ((uint)flags & QF_C) != 0;
+
+        // A selected compute role would mask a missing family flag on an aliased device.
+        assert(gpu::internal::device_slots[device.index].data.queues.compute_capable[queue.id] == supported);
+        assert(info.supports_compute == supported);
+        if (kind == GRAPHICS) assert(info.roles.compute == !caps.async_compute);
+    }
+
     assert(state.compute_queue_distinct == caps.async_compute);
     assert((state.compute_queue == state.graphics_queue) == !caps.async_compute);
     uint expected_index = state.compute_queue_distinct
