@@ -140,7 +140,10 @@ extends to the end from the selected base layer. A volume clears all
 depth slices. Set `unsigned_integer` and use `color.uint_rgba` for unsigned
 formats. Use `color.rgba` for floating and normalized formats. Record on
 a graphics or compute queue outside a pass, with the same destination
-layout and synchronization as a buffer upload.
+layout and synchronization as a buffer upload. The texture must be
+single-sampled and allow access by that queue. An incompatible queue,
+usage, format, sample count, color type or mip or layer range returns
+`INVALID_RESOURCE_STATE` in every build and records nothing.
 
 `cmd_copy_texture` copies one region between two textures of equal format and
 sample count. The source needs `transfer_src` usage and the destination
@@ -535,7 +538,7 @@ command list; label text is borrowed only for the begin call.
 | Cause | Fault |
 |---|---|
 | wrong token phase or unbalanced pass | `COMMAND_RECORDING_ERROR` |
-| unusable pipeline snapshot, incompatible implementation state or misaligned buffer offset in a texture copy | `INVALID_RESOURCE_STATE` |
+| unusable pipeline snapshot, incompatible implementation state, misaligned buffer offset in a texture copy or incompatible color clear | `INVALID_RESOURCE_STATE` |
 | unavailable capability or native procedure | `UNSUPPORTED_FEATURE` |
 | every unit held by unsubmitted lists, or geometry capacity exceeded | `COMMAND_ALLOCATOR_CAPACITY_EXCEEDED` |
 | generated reservation exceeded | `GENERATED_SCRATCH_EXHAUSTED` |

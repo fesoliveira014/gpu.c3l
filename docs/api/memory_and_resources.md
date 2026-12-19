@@ -172,11 +172,6 @@ prefer that heap. The device resolves this once during creation without
 allocating GPU memory. Heap zero is a valid choice. The estimate can be
 unknown on a device with budget reporting, and actual placement can vary.
 
-`TextureFormatFeatures.storage_read_without_format` and
-`storage_write_without_format` give independent access directions for
-unformatted storage images. Use `supports_texture_desc` to check the full
-combination of format, shape and usage.
-
 ## Textures
 
 ```c3
@@ -200,6 +195,11 @@ defer (void)gpu::destroy_texture(&device, texture);
 `TextureUsage` flags: `sampled`, `storage`, `color_attach`,
 `depth_attach`, `transfer_src`, `transfer_dst`. `get_texture_format_support`
 reports which usages, filters, and sample counts one `Format` supports.
+
+`TextureFormatFeatures.storage_read_without_format` and
+`storage_write_without_format` give independent access directions for
+unformatted storage images. Use `supports_texture_desc` to check the full
+combination of format, shape and usage.
 
 Four creation forms:
 

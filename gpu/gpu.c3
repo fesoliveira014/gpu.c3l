@@ -2080,10 +2080,13 @@ fn void? cmd_copy_buffer_to_texture(CommandList* commands, BufferTextureCopyDesc
 <* Clear whole color subresources on a graphics or compute queue outside a pass.
    Use the transfer destination layout and provide the surrounding memory barriers.
    Set unsigned_integer for unsigned integer formats and use ClearColor.uint_rgba.
+   INVALID_RESOURCE_STATE reports a queue without graphics or compute capability,
+   missing queue access or transfer destination usage, a compressed, depth or
+   multisampled texture, a mismatched color type, or an invalid mip or layer range.
    @param commands : "Live recording token."
    @param desc : "Texture, range and format-compatible color."
    @return? COMMAND_RECORDING_ERROR, INVALID_RESOURCE_STATE
-   @require desc != null *>
+   @require desc != null : "desc must not be null" *>
 fn void? cmd_clear_color_texture(CommandList* commands, ColorTextureClear* desc) {
     gpu::internal::vk::CommandRecord* record = gpu::internal::recording_command(commands);
 

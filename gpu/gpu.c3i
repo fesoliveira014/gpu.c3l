@@ -198,7 +198,8 @@ faultdef
     // Always checked lifecycle/safe-snapshot cause, or runtime backend result:
     // a transition is incompatible with authoritative state, command execution
     // lacks a usable pipeline snapshot, a buffer and texture copy resolves
-    // to a misaligned buffer offset, or native surface ownership conflicts.
+    // to a misaligned buffer offset, a color clear has an incompatible queue,
+    // texture, color type or range, or native surface ownership conflicts.
     INVALID_RESOURCE_STATE,
     // Runtime failure: host allocation failed.
     OUT_OF_HOST_MEMORY,

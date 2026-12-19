@@ -5,7 +5,6 @@ import gpu @public;
 import vk;
 import vma;
 import std::thread;
-import std::math;
 import std::core::env;
 import std::core::mem;
 import std::atomic;
@@ -1605,7 +1604,7 @@ fn vk::BufferImageCopy? resolve_texture_copy_region(
     gpu::internal::FormatBlock block = gpu::internal::format_aspect_block(slot.format, aspect);
     assert(block.bytes != 0, "the copy aspect must have a non-zero texel block size");
 
-    if (resolved.offset % math::max((usz)4, block.bytes)) return gpu::INVALID_RESOURCE_STATE~;
+    if (resolved.offset % max((usz)4, block.bytes)) return gpu::INVALID_RESOURCE_STATE~;
 
     usz row_texels = row_length_texels == 0 ? width : row_length_texels;
     usz row_blocks = (row_texels + block.width - 1) / block.width;
