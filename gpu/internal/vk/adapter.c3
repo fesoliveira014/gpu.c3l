@@ -156,12 +156,18 @@ fn void initialize_adapter(
     adapter.ray_tracing = query_ray_tracing_candidate_support(physical_device);
     adapter.mesh_shaders = query_mesh_shader_caps(physical_device);
 
+    vk::PhysicalDeviceMaintenance4Properties buffer_limits = vk::physical_device_maintenance4properties();
     bool has_driver_properties = adapter.properties.api_version >= API_VERSION_1_2
         || device_supports_extension(physical_device, "VK_KHR_driver_properties");
     if (has_driver_properties) {
         adapter.driver_properties = vk::physical_device_driver_properties();
-        vk::PhysicalDeviceProperties2 properties =
-            vk::physical_device_properties2().set_next(&adapter.driver_properties);
+        void* chain = &adapter.driver_properties;
+        if (adapter.properties.api_version >= API_VERSION_1_3) {
+            buffer_limits = buffer_limits.set_next(chain);
+            chain = &buffer_limits;
+        }
+
+        vk::PhysicalDeviceProperties2 properties = vk::physical_device_properties2().set_next(chain);
         vk::get_physical_device_properties2(physical_device, &properties);
         adapter.properties = properties.properties;
     }
@@ -194,7 +200,8 @@ fn void initialize_adapter(
             .max_compute_work_group_invocations = limits.max_compute_work_group_invocations,
             .max_compute_shared_memory_size     = limits.max_compute_shared_memory_size,
             .non_coherent_atom_size             = (usz)limits.non_coherent_atom_size,
-            .max_draw_indirect_count = limits.max_draw_indirect_count,
+            .max_draw_indirect_count           = limits.max_draw_indirect_count,
+            .max_buffer_size                   = buffer_limits.max_buffer_size,
         },
     };
     adapter.diagnostics = {

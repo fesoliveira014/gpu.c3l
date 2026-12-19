@@ -1185,6 +1185,8 @@ fn gpu::AccelerationStructureHandle? vk_create_acceleration_structure(
 ) {
     gpu::AccelerationStructureRequirements requirements =
         vk_get_acceleration_structure_requirements(state, desc)!;
+    check_buffer_size(state, requirements.storage_size)!;
+
     BufferDesc buffer_desc = {
         .size         = requirements.storage_size,
         .usage        = {

@@ -774,6 +774,9 @@ fn void? vk_reserve_generated_work(
         );
         requirements = generated_scratch_requirements(state, desc)!;
     }
+
+    check_buffer_size(state, requirements.size)!;
+
     {
         CommandAllocatorSlot* slot = lock_command_allocator(
             state,

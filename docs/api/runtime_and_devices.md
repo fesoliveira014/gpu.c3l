@@ -189,6 +189,10 @@ uint max_targets = caps.max_color_attachments;
   (`max_compute_work_group_size`), their product (`max_compute_work_group_invocations`)
   and its workgroup storage in bytes (`max_compute_shared_memory_size`). Dispatch
   counts use the separate `max_compute_work_group_count` limit;
+- `max_buffer_size` in bytes for one [buffer allocation](memory_and_resources.md).
+  This 64-bit value is also available through `AdapterLimits` before device creation.
+  Adapters below the required API version report zero. Check the memory budget
+  separately when sizing a group of buffers.
 - `non_coherent_atom_size` in bytes, also in `AdapterLimits`. Align independently
   accessed mapped-memory slices to separate atoms when using non-coherent memory;
 - `max_sampler_lod_bias`, `max_sampler_anisotropy` (0 means unsupported);

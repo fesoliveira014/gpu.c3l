@@ -553,6 +553,8 @@ struct DeviceCaps {
     SparseTextureCaps sparse_textures;
     // First of D24_UNORM_S8_UINT, D32_FLOAT_S8_UINT with depth_attach support.
     Format depth_stencil_format;
+    // Maximum byte size of one buffer, independent of available memory.
+    ulong max_buffer_size;
 }
 
 <* Runtime discovery configuration. Vulkan validation layers are off by default. *>
@@ -612,6 +614,8 @@ struct AdapterLimits {
     // Independent non-coherent mapped ranges must not share an atom.
     usz   non_coherent_atom_size;
     uint  max_draw_indirect_count;
+    // Maximum byte size of one buffer. Zero on adapters below the required API version.
+    ulong max_buffer_size;
 }
 
 <* Cached semantic data. name is a borrowed read-only view until runtime destruction. *>

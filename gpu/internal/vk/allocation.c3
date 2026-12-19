@@ -436,6 +436,9 @@ fn gpu::GpuAllocation? allocate_memory_for_state_with_ops(
     if (desc.memory_class == gpu::MemoryClass.TEXTURE) {
         return allocate_texture_memory_for_state_with_ops(state, desc, ops);
     }
+
+    check_buffer_size(state, desc.size)!;
+
     uint[MAX_QUEUE_FAMILIES] families;
     uint family_count = resource_queue_families(
         state,

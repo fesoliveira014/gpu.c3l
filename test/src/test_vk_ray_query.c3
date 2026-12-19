@@ -85,10 +85,19 @@ fn void lavapipe_acceleration_structure_storage_models_are_explicit() @test {
         gpu::get_acceleration_structure_requirements(&device, &desc)!!;
 
     gpu::MemoryStats baseline = gpu::get_memory_stats(&device);
-    gpu::AccelerationStructureHandle hidden =
-        gpu::create_acceleration_structure(&device, &desc)!!;
     gpu::internal::vk::VkDeviceState* state =
         gpu::internal::device_slots[device.index].data.state;
+    {
+        ulong limit = state.caps.max_buffer_size;
+        defer state.caps.max_buffer_size = limit;
+        state.caps.max_buffer_size = requirements.storage_size - 1;
+        assert(@catch(gpu::create_acceleration_structure(&device, &desc)) == gpu::UNSUPPORTED_FEATURE);
+        assert(!state.acceleration_structures.next_new);
+        assert(gpu::get_memory_stats(&device).live_allocation_count == baseline.live_allocation_count);
+    }
+
+    gpu::AccelerationStructureHandle hidden =
+        gpu::create_acceleration_structure(&device, &desc)!!;
     gpu::internal::vk::AccelerationStructureSlot* owned =
         state.acceleration_structures.get(hidden);
     assert(owned.backing_buffer != null && owned.backing_allocation != null
