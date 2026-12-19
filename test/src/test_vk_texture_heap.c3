@@ -23,13 +23,13 @@ const uint STORAGE_SAMPLE_Y = 3;
 const uint STORAGE_GRAPHICS_TARGET_SIZE = 32;
 const usz STORAGE_GRAPHICS_TARGET_BYTES =
     STORAGE_GRAPHICS_TARGET_SIZE * STORAGE_GRAPHICS_TARGET_SIZE * 4;
-const uint HEAP_VOLUME_WIDTH = 4;
+const uint HEAP_VOLUME_WIDTH = 3;
 const uint HEAP_VOLUME_HEIGHT = 4;
-const uint HEAP_VOLUME_DEPTH = 4;
+const uint HEAP_VOLUME_DEPTH = 5;
 const uint HEAP_VOLUME_AREA = HEAP_VOLUME_WIDTH * HEAP_VOLUME_HEIGHT;
 const uint HEAP_VOLUME_TEXELS = HEAP_VOLUME_AREA * HEAP_VOLUME_DEPTH;
 const uint HEAP_VOLUME_OUTPUT_TEXELS =
-    HEAP_VOLUME_TEXELS + HEAP_VOLUME_AREA + 2;
+    HEAP_VOLUME_TEXELS + HEAP_VOLUME_AREA + 3;
 const uint HEAP_CUBE_SIZE = 4;
 const uint HEAP_CUBE_FACES = 6;
 const usz HEAP_CUBE_MIP0_BYTES = HEAP_CUBE_SIZE * HEAP_CUBE_SIZE * 4;
@@ -439,6 +439,10 @@ fn void bindless_volume_write_load_and_sample() @test {
             && quantize_unorm8(sampled_image[2]) == 17
             && quantize_unorm8(sampled_image[3]) == 255,
         "the sample dispatch exercises the 2D sampled declaration");
+    float* fetched = sampled_volume + 8;
+    for (uint i = 0; i < 4; i++) {
+        assert(quantize_unorm8(fetched[i]) == quantize_unorm8(loaded_volume[i]), "3D fetch returns the stored texel");
+    }
 
     gpu::destroy_texture_view(&device, image_view);
     gpu::TextureView recycled =

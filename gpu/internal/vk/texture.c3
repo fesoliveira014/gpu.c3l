@@ -321,6 +321,16 @@ fn bool? format_supports_sample_count(
     return texture_desc_supported(state, &desc);
 }
 
+<* Decode the 64-bit flags even for formats which cannot be sampled. *>
+fn void describe_optimal_tiling(gpu::TextureFormatFeatures* features, ulong flags) {
+    features.linear_filter = features.sampled
+        && (flags & (ulong)vk::FormatFeatureFlagBits2.FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+    features.storage_read_without_format = features.storage
+        && (flags & (ulong)vk::FormatFeatureFlagBits2.FEATURE_2_STORAGE_READ_WITHOUT_FORMAT_BIT) != 0;
+    features.storage_write_without_format = features.storage
+        && (flags & (ulong)vk::FormatFeatureFlagBits2.FEATURE_2_STORAGE_WRITE_WITHOUT_FORMAT_BIT) != 0;
+}
+
 fn gpu::TextureFormatSupport? vk_get_texture_format_support(
     VkDeviceState* state,
     gpu::Format format,
@@ -335,16 +345,12 @@ fn gpu::TextureFormatSupport? vk_get_texture_format_support(
     support.features.transfer_src = format_supports_usage(state, format, { .transfer_src })!;
     support.features.transfer_dst = format_supports_usage(state, format, { .transfer_dst })!;
 
-    if (support.features.sampled) {
-        vk::FormatProperties properties;
-        vk::get_physical_device_format_properties(
-            state.physical_device,
-            format_to_vk(format),
-            &properties,
-        );
-        uint features = (uint)properties.optimal_tiling_features;
-        support.features.linear_filter =
-            (features & (uint)vk::FormatFeatureFlagBits.SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+    if (support.features.sampled || support.features.storage) {
+        vk::FormatProperties3 features = vk::format_properties3();
+        vk::FormatProperties2 properties = vk::format_properties2().set_next(&features);
+        vk::get_physical_device_format_properties2(state.physical_device, format_to_vk(format), &properties);
+
+        describe_optimal_tiling(&support.features, (ulong)features.optimal_tiling_features);
     }
 
     bool creatable = support.features.sampled || support.features.storage

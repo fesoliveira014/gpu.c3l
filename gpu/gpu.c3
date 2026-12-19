@@ -2064,6 +2064,8 @@ fn void? cmd_fill_buffer(CommandList* commands, GpuSpan dst, uint value) {
    extent selects the remainder from the origin. `desc.row_length_texels` must
    be zero or at least the copy width, and the buffer span must hold the whole
    copy. These rules read texture state, so a violation panics in safe builds.
+   The resolved buffer offset must be a multiple of four and of the aspect's
+   texel block size. A misaligned offset returns INVALID_RESOURCE_STATE in all builds.
    @param commands : "Live recording token."
    @param desc : "Borrowed source-span and destination-texture region."
    @return "Success, or a recoverable command fault."
@@ -2073,6 +2075,22 @@ fn void? cmd_fill_buffer(CommandList* commands, GpuSpan dst, uint value) {
 fn void? cmd_copy_buffer_to_texture(CommandList* commands, BufferTextureCopyDesc* desc) {
     gpu::internal::vk::CommandRecord* record = gpu::internal::recording_command(commands);
     return gpu::internal::vk::vk_cmd_copy_buffer_to_texture(record, desc);
+}
+
+<* Clear whole color subresources on a graphics or compute queue outside a pass.
+   Use the transfer destination layout and provide the surrounding memory barriers.
+   Set unsigned_integer for unsigned integer formats and use ClearColor.uint_rgba.
+   INVALID_RESOURCE_STATE reports a queue without graphics or compute capability,
+   missing queue access or transfer destination usage, a compressed, depth or
+   multisampled texture, a mismatched color type, or an invalid mip or layer range.
+   @param commands : "Live recording token."
+   @param desc : "Texture, range and format-compatible color."
+   @return? COMMAND_RECORDING_ERROR, INVALID_RESOURCE_STATE
+   @require desc != null : "desc must not be null" *>
+fn void? cmd_clear_color_texture(CommandList* commands, ColorTextureClear* desc) {
+    gpu::internal::vk::CommandRecord* record = gpu::internal::recording_command(commands);
+
+    return gpu::internal::vk::vk_cmd_clear_color_texture(record, desc);
 }
 
 <* Record a dimension-aware texture-to-buffer copy; the effective layout is
@@ -2087,6 +2105,8 @@ fn void? cmd_copy_buffer_to_texture(CommandList* commands, BufferTextureCopyDesc
    extent selects the remainder from the origin. `desc.row_length_texels` must
    be zero or at least the copy width, and the buffer span must hold the whole
    copy. These rules read texture state, so a violation panics in safe builds.
+   The resolved buffer offset must be a multiple of four and of the aspect's
+   texel block size. A misaligned offset returns INVALID_RESOURCE_STATE in all builds.
    @param commands : "Live recording token."
    @param desc : "Borrowed source-texture and destination-span region."
    @return "Success, or a recoverable command fault."

@@ -1535,7 +1535,7 @@ fn void? vk_cmd_fill_buffer(
 }
 
 <* Validate and translate a buffer-image copy region. *>
-fn vk::BufferImageCopy resolve_texture_copy_region(
+fn vk::BufferImageCopy? resolve_texture_copy_region(
     ResolvedSpan* resolved,
     TextureSlot* slot,
     uint row_length_texels,
@@ -1603,6 +1603,8 @@ fn vk::BufferImageCopy resolve_texture_copy_region(
 
     gpu::internal::FormatBlock block = gpu::internal::format_aspect_block(slot.format, aspect);
     assert(block.bytes != 0, "the copy aspect must have a non-zero texel block size");
+
+    if (resolved.offset % max((usz)4, block.bytes)) return gpu::INVALID_RESOURCE_STATE~;
 
     usz row_texels = row_length_texels == 0 ? width : row_length_texels;
     usz row_blocks = (row_texels + block.width - 1) / block.width;
@@ -1675,7 +1677,7 @@ fn PreparedBufferTextureCopy? lower_buffer_to_texture_copy(
             height:            desc.height,
             depth:             desc.depth,
             aspect:            desc.aspect,
-        ),
+        )!,
     };
 }
 
@@ -1711,7 +1713,7 @@ fn PreparedBufferTextureCopy? lower_texture_to_buffer_copy(
             height:            desc.height,
             depth:             desc.depth,
             aspect:            desc.aspect,
-        ),
+        )!,
     };
 }
 
@@ -1726,6 +1728,52 @@ fn vk::ImageLayout texture_copy_layout(
             : gpu::TextureLayout.TRANSFER_SOURCE,
         texture.format,
         unified,
+    );
+}
+
+fn vk::ImageSubresourceRange? color_clear_range(
+    TextureSlot* texture,
+    gpu::QueueRoles roles,
+    gpu::ColorTextureClear* desc,
+) {
+    if ((!roles.graphics && !roles.compute) || !queue_roles_overlap(texture.access, roles)
+        || !texture.usage.transfer_dst || texture.sample_count != ONE
+        || texture.format == UNDEFINED || gpu::internal::format_is_depth_stencil(texture.format)
+        || gpu::internal::format_is_block_compressed(texture.format)) return gpu::INVALID_RESOURCE_STATE~;
+
+    bool integer = color_format_is_integer(texture.format);
+    if (desc.unsigned_integer != integer || desc.mip >= texture.mip_levels
+        || desc.base_layer >= texture.array_layers) return gpu::INVALID_RESOURCE_STATE~;
+
+    uint available = texture.array_layers - desc.base_layer;
+    uint layers = desc.layer_count ?: available;
+    if (layers > available) return gpu::INVALID_RESOURCE_STATE~;
+
+    return {
+        .aspect_mask      = format_aspect(texture.format),
+        .base_mip_level   = desc.mip,
+        .level_count      = 1,
+        .base_array_layer = desc.base_layer,
+        .layer_count      = layers,
+    };
+}
+
+fn void? vk_cmd_clear_color_texture(CommandRecord* commands, gpu::ColorTextureClear* desc) {
+    if (commands.state != gpu::internal::CommandState.RECORDING) return gpu::COMMAND_RECORDING_ERROR~;
+
+    VkDeviceState* state = commands.device_state;
+    TextureSlot* texture = state.textures.get(desc.texture);
+
+    vk::ImageSubresourceRange range = color_clear_range(texture, commands.queue.roles, desc)!;
+    vk::ClearColorValue value = clear_color_to_vk(texture.format, desc.color);
+
+    vk::cmd_clear_color_image(
+        command_buffer: commands.command_buffer,
+        image:          texture.image,
+        image_layout:   texture_copy_layout(texture, true, state.unified_layouts),
+        p_color:        &value,
+        range_count:    1,
+        p_ranges:       &range,
     );
 }
 

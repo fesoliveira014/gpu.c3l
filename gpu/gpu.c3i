@@ -197,7 +197,9 @@ faultdef
     UNSUPPORTED_FEATURE,
     // Always checked lifecycle/safe-snapshot cause, or runtime backend result:
     // a transition is incompatible with authoritative state, command execution
-    // lacks a usable pipeline snapshot, or native surface ownership conflicts.
+    // lacks a usable pipeline snapshot, a buffer and texture copy resolves
+    // to a misaligned buffer offset, a color clear has an incompatible queue,
+    // texture, color type or range, or native surface ownership conflicts.
     INVALID_RESOURCE_STATE,
     // Runtime failure: host allocation failed.
     OUT_OF_HOST_MEMORY,
@@ -853,12 +855,14 @@ struct AllocationInfo {
 
 const usz MAX_MEMORY_HEAPS = 16;
 
-// Per-heap memory usage snapshot.
+// A heap sample is estimated when either pressure value is missing or the budget exceeds the heap size.
 struct MemoryHeapBudget {
     ulong usage;
     ulong budget;
     ulong allocation_bytes;
     ulong block_bytes;
+    bool  device_local;
+    bool  estimated;
 }
 
 // Device memory snapshot. `heaps[0..heap_count]` are valid.
@@ -871,6 +875,9 @@ struct MemoryHeapBudget {
 struct MemoryStats {
     MemoryHeapBudget[MAX_MEMORY_HEAPS] heaps;
     uint  heap_count;
+    uint  device_heap;
+    bool  device_heap_known;
+    bool  memory_budget_supported;
     ulong texture_count;
     ulong live_allocation_count;
     ulong texture_view_count;
@@ -980,6 +987,8 @@ bitstruct TextureFormatFeatures : uint {
     bool transfer_src  : 4;
     bool transfer_dst  : 5;
     bool linear_filter : 6;
+    bool storage_read_without_format  : 7;
+    bool storage_write_without_format : 8;
 }
 
 <* Texture sample counts implemented end-to-end by the backend, measured with
@@ -1768,6 +1777,17 @@ union ClearColor {
     uint[4]  uint_rgba;
 }
 $assert ClearColor::size == 16;
+
+<* Clear a whole color mip. A zero layer count clears the remaining layers.
+   A 3D mip has one array layer and includes every depth slice. *>
+struct ColorTextureClear {
+    TextureHandle texture;
+    ClearColor    color;
+    bool          unsigned_integer;
+    uint          mip;
+    uint          base_layer;
+    uint          layer_count;
+}
 
 <* Depth and stencil clear values; depth in [0, 1]. *>
 struct ClearDepth {

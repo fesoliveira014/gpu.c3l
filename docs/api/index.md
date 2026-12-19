@@ -87,7 +87,7 @@ lifetimes. Enable Vulkan validation explicitly for development diagnostics.
 | `UNSUPPORTED_BACKEND` | No Vulkan 1.3 driver or backend creation failed | no |
 | `BACKEND_LOADER_MISSING` | `create_runtime` found no Vulkan loader on the machine | no; tell the user to install a Vulkan 1.3 driver |
 | `UNSUPPORTED_FEATURE` | Capability, layer, format, or capacity unavailable | no |
-| `INVALID_RESOURCE_STATE` | Transition or command state contradicts prior state | fix order |
+| `INVALID_RESOURCE_STATE` | Incompatible state, invalid color clear or misaligned resolved buffer offset in a texture copy | Check ordering, the clear queue, texture, color and range, and the copy offset against both four bytes and the texel block size |
 | `OUT_OF_HOST_MEMORY`, `OUT_OF_DEVICE_MEMORY` | Allocation failed | release memory |
 | `DEVICE_BUSY` | GPU work the call depends on has not finished | wait on an older completion point, retry |
 | `RESOURCE_IN_USE` | A live child or backend operation blocks destruction | release child or establish completion, retry |
@@ -250,7 +250,7 @@ Types: `CommandAllocatorHandle`, `CommandAllocator`, `CommandAllocatorDesc`,
 `AccelerationStructureAabbBuildDesc`,
 `AccelerationStructureGeometryBuildDesc`, `AccelerationStructureBuildDesc`,
 `IndexType`, `AttachmentViewHandle`, `AttachmentViewDesc`, `LoadOp`,
-`StoreOp`, `ClearColor`, `ClearDepth`, `DepthResolveMode`, `ColorTargetDesc`,
+`StoreOp`, `ClearColor`, `ColorTextureClear`, `ClearDepth`, `DepthResolveMode`, `ColorTargetDesc`,
 `DepthTargetDesc`, `RenderPassDesc`.
 
 Constants: `COMMAND_ALLOCATOR_HANDLE_INVALID`,
@@ -269,7 +269,7 @@ Functions: `create_command_allocator`, `destroy_command_allocator`,
 `reserve_generated_work`, `release_generated_work`, `begin_commands`,
 `end_commands`, `discard_commands`, `discard_executable_commands`,
 `cmd_begin_label`, `cmd_end_label`, `cmd_copy_buffer`, `cmd_fill_buffer`,
-`cmd_copy_buffer_to_texture`, `cmd_copy_texture_to_buffer`,
+`cmd_copy_buffer_to_texture`, `cmd_copy_texture_to_buffer`, `cmd_clear_color_texture`,
 `cmd_copy_texture`,
 `cmd_build_acceleration_structure`, `cmd_update_acceleration_structure`,
 `cmd_build_acceleration_structure_indirect`,

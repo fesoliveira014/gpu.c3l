@@ -808,6 +808,70 @@ fn void ray_tracing_opt_ins_widen_generic_buffer_usage_exactly() @test {
 }
 
 fn void allocation_transaction_applies_memory_class_policy() @test {
+    vk::PhysicalDeviceMemoryProperties properties;
+    properties.memory_type_count = 3;
+    properties.memory_heap_count = 3;
+    properties.memory_heaps[0].flags = (vk::MemoryHeapFlags)vk::MemoryHeapFlagBits.DEVICE_LOCAL_BIT;
+    properties.memory_heaps[1].flags = properties.memory_heaps[0].flags;
+    properties.memory_heaps[1].size = 1000;
+    properties.memory_types[0].heap_index = 1;
+    properties.memory_types[0].property_flags = (vk::MemoryPropertyFlags)vk::MemoryPropertyFlagBits.HOST_VISIBLE_BIT;
+    properties.memory_types[1].heap_index = 0;
+    properties.memory_types[2].heap_index = 2;
+    assert(vk::preferred_heap_index(&properties, 1)!! == 0);
+    assert(vk::preferred_heap_index(&properties, 0)!! == 1);
+    assert(!@ok(vk::preferred_heap_index(&properties, 2)));
+    assert(!@ok(vk::preferred_heap_index(&properties, 3)));
+    vk::PhysicalDeviceMemoryBudgetPropertiesEXT driver;
+    vma::Budget cached = { .usage = 7, .budget = 20, .statistics.block_bytes = 6 };
+    foreach (usage : (ulong[*]){ 100, 500 }) {
+        driver.heap_usage[1] = usage;
+        driver.heap_budget[1] = 1000 - usage;
+        gpu::MemoryHeapBudget current = vk::heap_snapshot(
+            heap:      &properties.memory_heaps[1],
+            allocated: &cached,
+            driver:    &driver,
+            index:     1,
+        );
+        assert(!current.estimated && current.usage == usage && current.budget == 1000 - usage && current.block_bytes == 6);
+    }
+    driver.heap_usage[1] = 0;
+    gpu::MemoryHeapBudget unreported = vk::heap_snapshot(
+        heap:      &properties.memory_heaps[1],
+        allocated: &cached,
+        driver:    &driver,
+        index:     1,
+    );
+    assert(unreported.estimated && unreported.usage == 7 && unreported.budget == 500);
+    driver.heap_usage[1] = 100;
+    driver.heap_budget[1] = 0;
+    gpu::MemoryHeapBudget missing = vk::heap_snapshot(
+        heap:      &properties.memory_heaps[1],
+        allocated: &cached,
+        driver:    &driver,
+        index:     1,
+    );
+    assert(missing.estimated && missing.usage == 100 && missing.budget == 20);
+    driver.heap_usage[1] = 0;
+    driver.heap_budget[1] = 1001;
+    cached.statistics.block_bytes = 0;
+    gpu::MemoryHeapBudget empty = vk::heap_snapshot(
+        heap:      &properties.memory_heaps[1],
+        allocated: &cached,
+        driver:    &driver,
+        index:     1,
+    );
+    assert(empty.estimated && empty.usage == 0 && empty.budget == 1000);
+    gpu::MemoryHeapBudget fallback = vk::heap_snapshot(
+        heap:      &properties.memory_heaps[1],
+        allocated: &cached,
+        driver:    null,
+        index:     1,
+    );
+    assert(fallback.estimated && fallback.device_local && fallback.usage == 7 && fallback.budget == 20);
+    properties.memory_types[1].heap_index = 3;
+    assert(!@ok(vk::preferred_heap_index(&properties, 1)));
+
     check_allocation_memory_policy(gpu::MemoryClass.CPU_WRITE);
     check_allocation_memory_policy(gpu::MemoryClass.CPU_READ);
     check_allocation_memory_policy(gpu::MemoryClass.GPU_PRIVATE);

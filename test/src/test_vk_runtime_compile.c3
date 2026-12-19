@@ -69,10 +69,10 @@ fn void runtime_compile_reports_the_compiler_messages() @test {
 <* Every field of `usage` as text, to compare a run-time compile with a binding. *>
 fn String usage_line(c3sl::ResourceUsage usage) {
     return string::tformat(
-        "%s %d.%d +%d %s|%s|%s @%d %s %d.%d a=%x %s ms=%s '%s' %s r=%x n=%d", usage.origin, usage.origin_set,
+        "%s %d.%d +%d %s|%s|%s @%d %s %d.%d a=%x %s %s ms=%s '%s' %s r=%x n=%d", usage.origin, usage.origin_set,
         usage.origin_binding, usage.push_offset, usage.pointer_path, usage.struct_name, usage.member_path,
-        usage.offset, usage.kind, usage.set, usage.binding, (uint)usage.access, usage.dimension, usage.multisampled,
-        usage.format, usage.resolution, (char)usage.reach, usage.array_count);
+        usage.offset, usage.kind, usage.set, usage.binding, (uint)usage.access, usage.dimension, usage.texel_kind,
+        usage.multisampled, usage.format, usage.resolution, (char)usage.reach, usage.array_count);
 }
 
 fn c3sl::ResourceUsage* find_usage(c3sl::EntryReflection* reflection, String member_path, c3sl::UsageKind kind) {

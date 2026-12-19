@@ -4,7 +4,7 @@ import gpu::internal @public;
 import gpu @public;
 import test_shader;
 import gpu::internal::vk @public;
-import vk;
+import vk, vma;
 import std::atomic;
 import std::thread;
 import std::io;
@@ -982,4 +982,166 @@ fn void unified_rejected_submit_leaves_no_initialization_work() @test {
     assert(state.pending_inits.count() == 0 && !state.pending_inits.has_outstanding(every_role));
     gpu::wait_completion(done)!!;
     assert(validation.errors == 0);
+}
+
+fn void check_color_clear(gpu::Device* device, uint depth) {
+    gpu::TextureDesc desc = {
+        .access = { .graphics, .compute },
+        .width = 5, .height = 4, .depth = depth, .format = gpu::Format.RGBA8_UNORM,
+        .usage = { .sampled, .transfer_src, .transfer_dst },
+    };
+    gpu::TextureHandle image = gpu::create_texture(device, &desc)!!;
+    defer gpu::destroy_texture(device, image)!!;
+    gpu::Queue queue = gpu::get_queue(device, depth ? gpu::QueueKind.COMPUTE : gpu::QueueKind.GRAPHICS);
+    OwnedSpan readback = allocate_owned_span(
+        device:       device,
+        size:         (usz)80 * (depth ?: 1),
+        memory_class: gpu::MemoryClass.CPU_READ,
+        access:       { .compute, .graphics },
+        debug_name:   "clear_readback",
+    )!!;
+    defer free_owned_span(device, &readback)!!;
+    gpu::CommandAllocator allocator = gpu::create_command_allocator(device, queue)!!;
+    defer gpu::destroy_command_allocator(&allocator)!!;
+    gpu::CommandList cmd = gpu::begin_commands(&allocator)!!;
+    defer discard_test_commands(&cmd)!!;
+    gpu::TextureState destination = {
+        .layout = gpu::TextureLayout.TRANSFER_DESTINATION,
+        .stages = { .transfer },
+        .access = { .write },
+    };
+    gpu::TextureBarrier before = { .texture = image, .before = { .layout = UNDEFINED }, .after = destination };
+    gpu::cmd_texture_barrier(&cmd, &before)!!;
+    gpu::ColorTextureClear clear = { .texture = image, .color.rgba = { 1, 0, 1, 0 } };
+    gpu::cmd_clear_color_texture(&cmd, &clear)!!;
+    gpu::TextureBarrier after = {
+        .texture = image, .before = destination,
+        .after = { .layout = TRANSFER_SOURCE, .stages = { .transfer }, .access = { .read } },
+    };
+    gpu::cmd_texture_barrier(&cmd, &after)!!;
+    gpu::TextureBufferCopyDesc copy = { .texture = image, .dst = readback.span };
+    gpu::cmd_copy_texture_to_buffer(&cmd, &copy)!!;
+    gpu::Barrier to_host = { .before = { .transfer }, .after = { .host } };
+    gpu::cmd_barrier(&cmd, &to_host)!!;
+    gpu::ExecutableCommandList[1] lists = { gpu::end_commands(&cmd)!! };
+    gpu::SubmitDesc submit = { .command_lists = lists[..] };
+    gpu::wait_completion(gpu::submit(queue, &submit)!!)!!;
+
+    gpu::invalidate_mapped_span(device, readback.span)!!;
+    char[] data = test_span_mapping(device, readback.span);
+    foreach (index, byte : data) assert(byte == (index % 2 == 0 ? 255 : 0));
+}
+
+fn void check_heap_telemetry(gpu::Device* device) {
+    gpu::MemoryStats initial = gpu::get_memory_stats(device);
+    vk::VkDeviceState* state = gpu::internal::device_slots[device.index].data.state;
+    assert(initial.memory_budget_supported == state.memory_budget_enabled);
+    io::printfn("HEAP_PROBE selected %d known %s budget %s heaps %d", initial.device_heap,
+        initial.device_heap_known, initial.memory_budget_supported, initial.heap_count);
+    foreach (format : (gpu::Format[*]){ R32_FLOAT, RGBA16_FLOAT, RGBA8_UNORM }) {
+        gpu::TextureFormatSupport support = gpu::get_texture_format_support(device, format)!!;
+        io::printfn("FORMAT_PROBE %s sampled %s storage %s formatless %s/%s", format, support.features.sampled,
+            support.features.storage, support.features.storage_read_without_format, support.features.storage_write_without_format);
+        if (!support.features.storage) assert(!support.features.storage_read_without_format && !support.features.storage_write_without_format);
+    }
+    if (initial.device_heap_known) {
+        assert(initial.device_heap < initial.heap_count && initial.heaps[initial.device_heap].device_local);
+    }
+    for (uint i = 0; i < 8; i++) {
+        gpu::MemoryStats sample = gpu::get_memory_stats(device);
+        assert(sample.live_allocation_count == initial.live_allocation_count && sample.texture_count == initial.texture_count);
+        assert(sample.device_heap == initial.device_heap && sample.device_heap_known == initial.device_heap_known);
+        foreach (j, heap : sample.heaps[:sample.heap_count]) {
+            assert(heap.allocation_bytes == initial.heaps[j].allocation_bytes && heap.block_bytes == initial.heaps[j].block_bytes);
+        }
+    }
+    vk::PhysicalDeviceMemoryProperties memory;
+    vk::get_physical_device_memory_properties(state.physical_device, &memory);
+    gpu::AllocationDesc desc = { .size = 1024 * 1024, .memory_class = GPU_PRIVATE, .access = state.selected_queue_roles };
+    gpu::GpuAllocation probe = gpu::allocate_memory(device, &desc)!!;
+    uint selected = state.allocations.get(probe).backing.allocation_info.memory_type;
+    uint actual = memory.memory_types[selected].heap_index;
+    gpu::MemoryStats placed = gpu::get_memory_stats(device);
+    assert(actual < placed.heap_count);
+    assert(placed.heaps[actual].allocation_bytes >= initial.heaps[actual].allocation_bytes + desc.size);
+    if (initial.device_heap_known) {
+        assert(placed.device_heap_known && placed.device_heap == initial.device_heap);
+        if (actual != initial.device_heap) {
+            // VMA may fall back. The snapshot must still charge the allocation to the selected heap.
+            assert(placed.heaps[initial.device_heap].allocation_bytes == initial.heaps[initial.device_heap].allocation_bytes);
+        }
+    }
+    gpu::free_allocation(device, &probe)!!;
+    io::printfn("HEAP_CONTROL type %d heap %d flags %x", selected, actual, (uint)memory.memory_heaps[actual].flags);
+    uint[vk::MAX_QUEUE_FAMILIES] families;
+    uint count = vk::used_queue_families(state, families[..]);
+    vk::BufferCreateInfo buffer = vk::allocation_buffer_create_info(
+        desc:                            &desc,
+        queue_families:                  families[:count],
+        acceleration_structures_enabled: state.acceleration_structures_enabled,
+        ray_tracing_pipelines_enabled:   state.ray_tracing_pipelines_enabled,
+    );
+    gpu::TextureDesc image = {
+        .format = RGBA8_UNORM, .width = 64, .height = 64, .usage = { .sampled, .storage },
+        .access = state.selected_queue_roles,
+    };
+    vma::AllocationCreateInfo policy = { .usage = vma::MemoryUsage.AUTO_PREFER_DEVICE };
+    uint buffer_type;
+    uint image_type;
+    vk::ImageCreateInfo info = vk::make_texture_create_info(&image, families[:count]);
+    if (gpu::supports_texture_desc(device, &image)!!
+        && state.allocator.find_memory_type_index_for_buffer_info(&buffer, &policy, &buffer_type) == vk::Result.SUCCESS
+        && state.allocator.find_memory_type_index_for_image_info(&info, &policy, &image_type) == vk::Result.SUCCESS) {
+        uint preferred = memory.memory_types[buffer_type].heap_index;
+        bool shared = initial.heaps[preferred].device_local && preferred == memory.memory_types[image_type].heap_index;
+        assert(initial.device_heap_known == shared);
+        if (shared) assert(initial.device_heap == preferred);
+    }
+
+    state.memory_budget_enabled = false;
+    gpu::MemoryStats unavailable = gpu::get_memory_stats(device);
+    state.memory_budget_enabled = initial.memory_budget_supported;
+    assert(!unavailable.memory_budget_supported && unavailable.device_heap_known == initial.device_heap_known);
+    assert(unavailable.device_heap == initial.device_heap);
+}
+
+fn void clear_whole_color_textures_on_selected_queues() @test {
+    VulkanValidationCapture validation;
+    gpu::RuntimeDesc runtime = {
+        .enable_vulkan_validation = true,
+        .application_name = "color_clears",
+        .debug_callback = &capture_vulkan_validation_error,
+        .debug_user_data = &validation,
+    };
+    for (uint mode = 0; mode < 3; mode++) {
+        gpu::DeviceDesc desc = { .unified_layouts = mode != 0, .queues.required = { .graphics, .compute, .transfer } };
+        if (mode == 0) desc.queues.single_queue = true;
+        if (mode == 2) desc.queues.distinct_roles = { .compute, .transfer };
+        gpu::Device? created = create_test_device(&runtime, &desc);
+        if (catch err = created) {
+            assert(mode == 2 && err == gpu::UNSUPPORTED_FEATURE);
+            io::printfn("QUEUE_PROBE distinct roles unsupported");
+            continue;
+        }
+        gpu::Device device = created;
+        defer destroy_test_device(&device)!!;
+        vk::VkDeviceState* state = gpu::internal::device_slots[device.index].data.state;
+        gpu::Queue graphics = gpu::get_queue(&device, gpu::QueueKind.GRAPHICS);
+        gpu::Queue compute = gpu::get_queue(&device, gpu::QueueKind.COMPUTE);
+        gpu::Queue transfer = gpu::get_queue(&device, gpu::QueueKind.TRANSFER);
+        gpu::DeviceCaps caps = gpu::get_device_caps(&device);
+        gpu::AdapterDiagnostics diagnostics = gpu::get_adapter_diagnostics(&gpu::internal::device_slots[device.index].data.adapter);
+        io::printfn("QUEUE_PROBE mode %d driver %d unified %s native %s graphics %d:%d/%d compute %d:%d/%d transfer %d:%d/%d bits %d/%d/%d",
+            mode, diagnostics.driver_version, caps.unified_layouts, caps.unified_layouts_optimal,
+            state.graphics_family, state.graphics_queue_index, graphics.id,
+            state.compute_family, state.compute_queue_index, compute.id,
+            state.transfer_family, state.transfer_queue_index, transfer.id,
+            caps.timestamps.graphics_valid_bits, caps.timestamps.compute_valid_bits, caps.timestamps.transfer_valid_bits);
+        if (mode == 0) assert(graphics.id == compute.id && graphics.id == transfer.id);
+        if (mode == 2) assert(graphics.id != compute.id && compute.id != transfer.id && graphics.id != transfer.id);
+        check_heap_telemetry(&device);
+        check_color_clear(&device, 0);
+        check_color_clear(&device, 3);
+        assert(!validation.errors);
+    }
 }

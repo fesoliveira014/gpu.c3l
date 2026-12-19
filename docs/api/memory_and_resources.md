@@ -161,7 +161,20 @@ of three device tables:
   structures. It is 0 on a device created without ray queries or ray-tracing
   pipelines.
 
-Numbers are advisory under concurrent allocation.
+Numbers are advisory under concurrent allocation. When `memory_budget_supported`
+is true, each query reads the driver's current usage and budget. A zero budget
+or zero usage with live blocks falls back to the corresponding allocator
+estimate. Without budget support both values come from the allocator. The
+budget never exceeds the heap size. Each heap sets `estimated` if either value
+comes from the allocator or the budget needed clamping. Check this flag before
+using a sample as current driver pressure. Allocation counts and block totals
+always come from the allocator. Check each heap's `device_local` flag independently.
+
+When `device_heap_known` is true, `device_heap` names the preferred local
+heap for GPU-private buffers. A supported sampled storage image must also
+prefer that heap. The device resolves this once during creation without
+allocating GPU memory. Heap zero is a valid choice. The estimate can be
+unknown on a device with budget reporting, and actual placement can vary.
 
 ## Textures
 
@@ -186,6 +199,11 @@ defer (void)gpu::destroy_texture(&device, texture);
 `TextureUsage` flags: `sampled`, `storage`, `color_attach`,
 `depth_attach`, `transfer_src`, `transfer_dst`. `get_texture_format_support`
 reports which usages, filters, and sample counts one `Format` supports.
+
+`TextureFormatFeatures.storage_read_without_format` and
+`storage_write_without_format` give independent access directions for
+unformatted storage images. Use `supports_texture_desc` to check the full
+combination of format, shape and usage.
 
 Four creation forms:
 
