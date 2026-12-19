@@ -92,6 +92,7 @@ fn void lavapipe_acceleration_structure_storage_models_are_explicit() @test {
         defer state.caps.max_buffer_size = limit;
         state.caps.max_buffer_size = requirements.storage_size - 1;
         assert(@catch(gpu::create_acceleration_structure(&device, &desc)) == gpu::UNSUPPORTED_FEATURE);
+        assert(@catch(gpu::create_dedicated_acceleration_structure(&device, &desc)) == gpu::UNSUPPORTED_FEATURE);
         assert(!state.acceleration_structures.next_new);
         assert(gpu::get_memory_stats(&device).live_allocation_count == baseline.live_allocation_count);
     }

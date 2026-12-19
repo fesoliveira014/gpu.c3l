@@ -1322,6 +1322,7 @@ fn AccelerationStructureHandle? create_placed_acceleration_structure(
 
 <* Create an acceleration structure and dedicated persistent allocation
    atomically. Destroy the structure before freeing the returned allocation.
+   A storage buffer above `DeviceCaps.max_buffer_size` returns `UNSUPPORTED_FEATURE`.
    `desc.geometries.len` of a bottom-level description must not exceed
    `DeviceCaps.acceleration_structures.max_geometry_count`; that rule reads
    device caps, so a violation panics in safe builds.

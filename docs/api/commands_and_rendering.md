@@ -441,6 +441,9 @@ flight holds one unit of `concurrent_lists` until its command unit
 retires, so two calls in one list use two units. Reserving the same key
 again replaces the reservation. The reservation table holds 64 units per
 command buffer; exceeding it returns `COMMAND_ALLOCATOR_CAPACITY_EXCEEDED`.
+If a single preprocessing buffer exceeds `DeviceCaps.max_buffer_size`,
+`reserve_generated_work` returns `UNSUPPORTED_FEATURE` and keeps any previous
+reservation for that key.
 A generated call that exceeds its reservation returns
 `GENERATED_SCRATCH_EXHAUSTED` and records nothing.
 

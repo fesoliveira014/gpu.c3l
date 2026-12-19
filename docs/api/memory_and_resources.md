@@ -494,7 +494,9 @@ returns storage size and alignment, build scratch, and update scratch
 Creation forms mirror textures: `create_acceleration_structure` (hidden
 storage), `create_placed_acceleration_structure` (range of a caller
 allocation), `create_dedicated_acceleration_structure` (returns the handle
-and its allocation).
+and its allocation). The hidden and dedicated forms return `UNSUPPORTED_FEATURE`
+if the required storage exceeds `DeviceCaps.max_buffer_size`. Neither form
+publishes a handle or allocation on failure.
 
 A descriptor follows these rules, which are contracts: a violation panics in
 safe builds. Flags use known bits and do not combine `prefer_fast_trace` with
