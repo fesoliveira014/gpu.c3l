@@ -95,10 +95,17 @@ fn gpu::MemoryHeapBudget heap_snapshot(
     vk::PhysicalDeviceMemoryBudgetPropertiesEXT* driver,
     uint index,
 ) {
+    // Some drivers report zero usage even while allocator blocks are resident.
+    bool have_usage = driver && (driver.heap_usage[index] || !allocated.statistics.block_bytes);
+    bool have_budget = driver && driver.heap_budget[index];
+    ulong usage = have_usage ? (ulong)driver.heap_usage[index] : (ulong)allocated.usage;
+    ulong budget = have_budget ? (ulong)driver.heap_budget[index] : (ulong)allocated.budget;
+
     return {
         .device_local     = local_heap(heap),
-        .usage            = driver ? (ulong)driver.heap_usage[index] : (ulong)allocated.usage,
-        .budget           = driver ? (ulong)driver.heap_budget[index] : (ulong)allocated.budget,
+        .estimated        = !have_usage || !have_budget || budget > heap.size,
+        .usage            = usage,
+        .budget           = budget > heap.size ? (ulong)heap.size : budget,
         .allocation_bytes = (ulong)allocated.statistics.allocation_bytes,
         .block_bytes      = (ulong)allocated.statistics.block_bytes,
     };

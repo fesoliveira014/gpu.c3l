@@ -454,24 +454,33 @@ fn void color_clear_and_image_offsets_validate_the_physical_subresource() @test 
     gpu::ColorTextureClear clear;
     vk::ImageSubresourceRange range = vk::color_clear_range(&volume, { .compute }, &clear)!!;
     assert(range.layer_count == 1 && range.level_count == 1);
+    volume.access = { .graphics, .compute, .transfer };
     assert(@catch(vk::color_clear_range(&volume, { .transfer }, &clear)) == gpu::INVALID_RESOURCE_STATE);
+    volume.access = { .graphics };
+    assert(@catch(vk::color_clear_range(&volume, { .compute }, &clear)) == gpu::INVALID_RESOURCE_STATE);
+    volume.sample_count = FOUR;
+    assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
+    volume.sample_count = ONE;
+    clear.base_layer = 1;
+    assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
+    clear.base_layer = 0;
     clear.unsigned_integer = true;
     assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
     volume.format = gpu::Format.R32_UINT;
     assert(@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
     clear.mip = 1;
-    assert(!@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
+    assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
     clear.mip = 0;
     clear.layer_count = 2;
-    assert(!@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
+    assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
     clear = {};
     foreach (format : (gpu::Format[*]){ D32_FLOAT, BC1_RGBA_UNORM, UNDEFINED }) {
         volume.format = format;
-        assert(!@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
+        assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
     }
     volume.format = gpu::Format.RGBA16_FLOAT;
     volume.usage.transfer_dst = false;
-    assert(!@ok(vk::color_clear_range(&volume, { .graphics }, &clear)));
+    assert(@catch(vk::color_clear_range(&volume, { .graphics }, &clear)) == gpu::INVALID_RESOURCE_STATE);
     foreach (format : (gpu::Format[2]){ R8_UNORM, RGBA16_FLOAT }) {
         volume.format = format;
         usz expected_alignment = format == R8_UNORM ? 4 : 8;

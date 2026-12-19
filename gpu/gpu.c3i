@@ -855,13 +855,14 @@ struct AllocationInfo {
 
 const usz MAX_MEMORY_HEAPS = 16;
 
-// Per-heap memory usage snapshot.
+// A heap sample is estimated when either pressure value is missing or the budget exceeds the heap size.
 struct MemoryHeapBudget {
     ulong usage;
     ulong budget;
     ulong allocation_bytes;
     ulong block_bytes;
     bool  device_local;
+    bool  estimated;
 }
 
 // Device memory snapshot. `heaps[0..heap_count]` are valid.

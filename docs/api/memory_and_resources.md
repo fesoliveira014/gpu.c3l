@@ -162,9 +162,13 @@ of three device tables:
   pipelines.
 
 Numbers are advisory under concurrent allocation. When `memory_budget_supported`
-is true, each query reads the driver's current usage and budget. Otherwise
-those values are allocator estimates. Allocation counts and block totals always
-come from the allocator. Check each heap's `device_local` flag independently.
+is true, each query reads the driver's current usage and budget. A zero budget
+or zero usage with live blocks falls back to the corresponding allocator
+estimate. Without budget support both values come from the allocator. The
+budget never exceeds the heap size. Each heap sets `estimated` if either value
+comes from the allocator or the budget needed clamping. Check this flag before
+using a sample as current driver pressure. Allocation counts and block totals
+always come from the allocator. Check each heap's `device_local` flag independently.
 
 When `device_heap_known` is true, `device_heap` names the preferred local
 heap for GPU-private buffers. A supported sampled storage image must also
