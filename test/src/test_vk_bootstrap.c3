@@ -92,9 +92,11 @@ fn void device_create_destroy() @test {
         "64-bit buffer atomics cap matches the selected physical device");
     assert(caps.int64_shared_atomics == (features12.shader_shared_int64atomics != 0),
         "64-bit shared atomics cap matches the selected physical device");
-    vk::PhysicalDeviceSubgroupProperties subgroup_props = vk::physical_device_subgroup_properties();
+    vk::PhysicalDeviceVulkan13Properties properties13 = vk::physical_device_vulkan13properties();
+    vk::PhysicalDeviceSubgroupProperties subgroup_props = vk::physical_device_subgroup_properties().set_next(&properties13);
     vk::PhysicalDeviceProperties2 subgroup_props2 = vk::physical_device_properties2().set_next(&subgroup_props);
     vk::get_physical_device_properties2(state.physical_device, &subgroup_props2);
+    assert(caps.max_buffer_size == properties13.max_buffer_size && caps.max_buffer_size >= 1UL << 30);
     assert(caps.subgroups.size == subgroup_props.subgroup_size, "subgroup size matches the selected physical device");
     assert((uint)caps.subgroups.operations == ((uint)subgroup_props.supported_operations & 0xFF),
         "subgroup operations match the selected physical device");

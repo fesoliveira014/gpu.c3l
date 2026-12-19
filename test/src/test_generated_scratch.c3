@@ -100,6 +100,15 @@ fn void generated_scratch_reservation_is_driver_compatible_and_bounded() @test {
             && cold_slot.preprocess_index_storage.len == 0,
         "an allocator without a reservation owns no generated-work storage");
     gpu::reserve_generated_work(&allocator, &reservation)!!;
+    if (requirements.size) {
+        ulong limit = state.caps.max_buffer_size;
+        defer state.caps.max_buffer_size = limit;
+        vk::Buffer previous = cold_slot.reservations[0].buffer;
+        state.caps.max_buffer_size = requirements.size - 1;
+        assert(@catch(gpu::reserve_generated_work(&allocator, &reservation)) == gpu::UNSUPPORTED_FEATURE);
+        assert(cold_slot.reservations[0].buffer == previous);
+    }
+
     assert(@catch(gpu::destroy_pipeline(&device, pipeline))
         == gpu::RESOURCE_IN_USE,
         "a live reservation retains its exact pipeline key");

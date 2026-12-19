@@ -557,6 +557,8 @@ fn bool TextureCompatibility.is_valid(self) {
 }
 
 <* Allocate caller-managed GPU storage.
+   Buffer sizes above `DeviceCaps.max_buffer_size` return `UNSUPPORTED_FEATURE`.
+   This limit does not apply to texture memory.
    The descriptor is borrowed only for the call. The caller owns the returned
    allocation and frees it with `free_allocation` after GPU use is quiescent.
    `desc.access` must name only queue roles the device selected; a violation
@@ -688,6 +690,7 @@ fn MappedGpuSpan? mapped_gpu_span(Device* device, GpuSpan span) {
 }
 
 <* Allocate a mapped class and borrow its complete span, mapping, and address.
+   Sizes above `DeviceCaps.max_buffer_size` return `UNSUPPORTED_FEATURE`.
    `desc.memory_class` must be a host-mapped class, never `GPU_PRIVATE` or
    `TEXTURE`, and `desc.access` must name only queue roles the device selected;
    a violation panics in safe builds. Free with `free_allocation` on `span.allocation()`.
@@ -1254,6 +1257,7 @@ fn AccelerationStructureRequirements? get_acceleration_structure_requirements(
 }
 
 <* Create an acceleration structure with internally managed persistent storage.
+   A storage buffer above `DeviceCaps.max_buffer_size` returns `UNSUPPORTED_FEATURE`.
    `desc.geometries.len` of a bottom-level description must not exceed
    `DeviceCaps.acceleration_structures.max_geometry_count`; that rule reads
    device caps, so a violation panics in safe builds.
@@ -1318,6 +1322,7 @@ fn AccelerationStructureHandle? create_placed_acceleration_structure(
 
 <* Create an acceleration structure and dedicated persistent allocation
    atomically. Destroy the structure before freeing the returned allocation.
+   A storage buffer above `DeviceCaps.max_buffer_size` returns `UNSUPPORTED_FEATURE`.
    `desc.geometries.len` of a bottom-level description must not exceed
    `DeviceCaps.acceleration_structures.max_geometry_count`; that rule reads
    device caps, so a violation panics in safe builds.
@@ -1842,6 +1847,7 @@ fn void? destroy_command_allocator(CommandAllocator* allocator) {
    requested command count and concurrency imply; the allocator's fixed
    reservation table bounds replacement. Reservation is transactional: on
    failure the previous matching reservation stays published and usable.
+   A preprocessing buffer above `DeviceCaps.max_buffer_size` returns `UNSUPPORTED_FEATURE`.
    The caller externally synchronizes the allocator. `desc.kind` must be a
    defined `GeneratedWorkKind`, `desc.max_commands_per_list` and
    `desc.concurrent_lists` must be greater than 0, and the pipeline must match

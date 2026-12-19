@@ -2103,8 +2103,9 @@ fn gpu::DeviceCaps build_caps(
 ) @private {
     vk::PhysicalDeviceDepthStencilResolveProperties resolve_props =
         vk::physical_device_depth_stencil_resolve_properties();
+    vk::PhysicalDeviceMaintenance4Properties buffer_limits = vk::physical_device_maintenance4properties();
     vk::PhysicalDeviceSubgroupProperties subgroup_props =
-        vk::physical_device_subgroup_properties();
+        vk::physical_device_subgroup_properties().set_next(&buffer_limits);
     resolve_props = resolve_props.set_next(&subgroup_props);
     vk::PhysicalDeviceTimelineSemaphoreProperties timeline_props =
         vk::physical_device_timeline_semaphore_properties()
@@ -2182,6 +2183,7 @@ fn gpu::DeviceCaps build_caps(
         .max_compute_work_group_invocations = props.limits.max_compute_work_group_invocations,
         .max_compute_shared_memory_size     = props.limits.max_compute_shared_memory_size,
         .non_coherent_atom_size             = (usz)props.limits.non_coherent_atom_size,
+        .max_buffer_size            = buffer_limits.max_buffer_size,
         .max_draw_indirect_count    = props.limits.max_draw_indirect_count,
         .max_generated_work_count   = inputs.generated_work.max_count,
         .max_sampler_lod_bias       = props.limits.max_sampler_lod_bias,

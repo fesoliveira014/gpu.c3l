@@ -1444,6 +1444,7 @@ fn void adapter_desc_creation_reuses_runtime_discovery() @test {
         assert(caps.max_compute_work_group_invocations == limits.max_compute_work_group_invocations);
         assert(caps.max_compute_shared_memory_size == limits.max_compute_shared_memory_size);
         assert(caps.non_coherent_atom_size == limits.non_coherent_atom_size);
+        assert(caps.max_buffer_size == limits.max_buffer_size && limits.max_buffer_size);
         assert(
             gpu::internal::vk::device_dispatch_supports_dynamic_color(
                 &device_state.device_dispatch,

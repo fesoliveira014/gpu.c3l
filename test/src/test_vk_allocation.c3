@@ -525,6 +525,7 @@ fn void init_allocation_transaction_fixture(
 ) {
     fixture.probe.failure = failure;
     fixture.state.resource_owner = ALLOCATION_TEST_OWNER;
+    fixture.state.caps.max_buffer_size = 128;
     fixture.state.compute_family = 3;
     fixture.state.transfer_family = 5;
     fixture.state.allocations.owner = gpu::internal::resource_owner_tag(
@@ -696,6 +697,11 @@ fn void check_allocation_memory_policy(gpu::MemoryClass memory_class) {
     defer (void)fixture.state.resource_mutex.destroy();
     vk::AllocationNativeOps ops = allocation_probe_ops(&fixture.probe);
     gpu::AllocationDesc desc = allocation_transaction_desc(memory_class);
+
+    desc.size++;
+    assert(@catch(vk::allocate_memory_for_state_with_ops(&fixture.state, &desc, &ops)) == gpu::UNSUPPORTED_FEATURE);
+    assert(!fixture.probe.create_count && !fixture.state.allocations.next_new);
+    desc.size--;
 
     gpu::GpuAllocation allocation = vk::allocate_memory_for_state_with_ops(
         &fixture.state,
@@ -1146,6 +1152,15 @@ fn void native_allocation_classes_map_and_release() @test {
         gpu::MemoryClass.CPU_WRITE_GPU_LOCAL,
         "cpu_write_gpu_local",
     );
+    ulong limit = gpu::get_device_caps(&device).max_buffer_size;
+    if (limit < usz::max) {
+        gpu::AllocationDesc oversized = private_desc;
+        oversized.size = (usz)limit + 1;
+        assert(@catch(gpu::allocate_memory(&device, &oversized)) == gpu::UNSUPPORTED_FEATURE);
+        oversized.memory_class = gpu::MemoryClass.CPU_WRITE;
+        assert(@catch(gpu::allocate_mapped_memory(&device, &oversized)) == gpu::UNSUPPORTED_FEATURE);
+    }
+
     gpu::GpuAllocation write = gpu::allocate_memory(&device, &write_desc)!!;
     gpu::GpuAllocation private = gpu::allocate_memory(&device, &private_desc)!!;
     gpu::GpuAllocation read = gpu::allocate_memory(&device, &read_desc)!!;

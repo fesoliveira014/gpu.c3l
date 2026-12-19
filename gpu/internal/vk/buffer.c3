@@ -61,6 +61,11 @@ fn vk::BufferUsageFlags buffer_usage_to_vk(BufferUsage usage) @private {
     return (vk::BufferUsageFlags)flags;
 }
 
+<* Reject unrepresentable buffers before native creation or allocator queries. *>
+fn void? check_buffer_size(VkDeviceState* state, ulong bytes) @private {
+    if (bytes > state.caps.max_buffer_size) return gpu::UNSUPPORTED_FEATURE~;
+}
+
 fn vk::BufferCreateInfo make_buffer_create_info(BufferDesc* desc, uint[] queue_families) @private {
     assert(desc.size > 0, "buffer size must be greater than 0");
     vk::BufferUsageFlags usage = buffer_usage_to_vk(desc.usage);

@@ -60,6 +60,13 @@ gpu::AllocationInfo info = gpu::get_allocation_info(&device, allocation);
 - for `allocate_mapped_memory`, `desc.memory_class` is a host-mapped class
   (not `GPU_PRIVATE` or `TEXTURE`).
 
+A buffer larger than `DeviceCaps.max_buffer_size` returns `UNSUPPORTED_FEATURE`
+before allocation. Check this byte limit for each buffer separately, including
+mapped buffers. An allocation at or below the limit may still fail for lack of
+memory. The limit also applies to the backing buffer of an acceleration
+structure and each generated work preprocessing buffer.
+
+The per-buffer limit does not apply to `TEXTURE` memory.
 Texture requirements whose compatibility values share no memory type fault
 with `UNSUPPORTED_FEATURE`.
 
@@ -487,7 +494,9 @@ returns storage size and alignment, build scratch, and update scratch
 Creation forms mirror textures: `create_acceleration_structure` (hidden
 storage), `create_placed_acceleration_structure` (range of a caller
 allocation), `create_dedicated_acceleration_structure` (returns the handle
-and its allocation).
+and its allocation). The hidden and dedicated forms return `UNSUPPORTED_FEATURE`
+if the required storage exceeds `DeviceCaps.max_buffer_size`. Neither form
+publishes a handle or allocation on failure.
 
 A descriptor follows these rules, which are contracts: a violation panics in
 safe builds. Flags use known bits and do not combine `prefer_fast_trace` with

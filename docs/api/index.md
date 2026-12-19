@@ -131,6 +131,9 @@ Types: `Vec2f`, `Vec4f`, `Vec4u`, `Device`, `Runtime`, `RuntimeDesc`,
 `MeshShaderCaps`,
 `AccelerationStructureCaps`, `RayQueryCaps`, `RayTracingPipelineCaps`.
 
+[`AdapterLimits.max_buffer_size` and `DeviceCaps.max_buffer_size`](runtime_and_devices.md)
+give the maximum byte count for one buffer.
+
 Constants: `DEVICE_INVALID`, `RUNTIME_INVALID`, `ADAPTER_INVALID`,
 `SURFACE_INVALID`, `QUEUE_INVALID`.
 
