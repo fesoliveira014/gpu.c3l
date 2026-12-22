@@ -257,7 +257,8 @@ jobs:
             mkdir -p ~/tools
             curl -fsSL -o /tmp/c3.zip \
               "https://github.com/c3lang/c3c/releases/download/v${C3C_VERSION}/c3-windows.zip"
-            unzip -q /tmp/c3.zip -d ~/tools
+            # The runner image has no unzip.
+            python -m zipfile -e "$(cygpath -w /tmp/c3.zip)" "$(cygpath -w "$HOME/tools")"
           fi
           # fetch-sdk downloads the MSVC/WinSDK link libraries into AppData,
           # but c3c discovers msvc_sdk beside its own binary — stage it there.
@@ -286,11 +287,12 @@ jobs:
           if [ ! -f ~/tools/VulkanRT/x64/vulkan-1.dll ]; then
             curl -fsSL -o /tmp/vulkanrt.zip \
               "https://sdk.lunarg.com/sdk/download/${VULKAN_SDK_VERSION}/windows/VulkanRT-X64-${VULKAN_SDK_VERSION}-Components.zip"
-            mkdir -p ~/tools/VulkanRT
-            unzip -q -j /tmp/vulkanrt.zip -d ~/tools/VulkanRT/x64 "*/x64/vulkan-1.dll" || unzip -q /tmp/vulkanrt.zip -d ~/tools/VulkanRT
-            find ~/tools/VulkanRT -iname vulkan-1.dll
+            mkdir -p ~/tools/VulkanRT/x64
+            python -m zipfile -e "$(cygpath -w /tmp/vulkanrt.zip)" "$(cygpath -w "$HOME/tools/VulkanRT/all")"
+            cp "$(find ~/tools/VulkanRT/all -ipath '*/x64/vulkan-1.dll' | head -1)" ~/tools/VulkanRT/x64/
           fi
-          DLL=$(find ~/tools/VulkanRT -iname vulkan-1.dll | head -1)
+          DLL=~/tools/VulkanRT/x64/vulkan-1.dll
+          test -f "$DLL"
           echo "loader dll: $DLL"
           # GITHUB_PATH needs a Windows-form path — the OS loader reads it.
           cygpath -w "$(dirname "$DLL")" >> "$GITHUB_PATH"
