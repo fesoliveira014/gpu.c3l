@@ -1519,6 +1519,55 @@ fn gpu::AcquiredImage? vk_acquire_next_image_with(
     );
 }
 
+<* Present an image and have its fence signal once the presentation is over.
+   Swapchain maintenance ties the fence to the presentation. Without it an empty
+   submission behind the present carries the fence: it signals once the queue is
+   through with the present, which is all that vkQueueWaitIdle would tell. *>
+fn vk::Result present_with_fence(
+    VkDeviceState* state,
+    SwapchainSlot* slot,
+    uint image_index,
+    vk::PFN_vkQueuePresentKHR present_fn,
+) {
+    vk::Fence fence = slot.present_fences[image_index];
+    bool fence_in_present = state.presentation.maintenance_extension != null;
+    vk::SwapchainPresentFenceInfoEXT fence_info =
+        vk::swapchain_present_fence_info_ext()
+            .set_fences((&fence)[:1]);
+    vk::PresentInfoKHR info = {
+        .s_type               = vk::StructureType.PRESENT_INFO_KHR,
+        .p_next               = fence_in_present ? &fence_info : null,
+        .wait_semaphore_count = 1,
+        .p_wait_semaphores    = &slot.present_semaphores[image_index],
+        .swapchain_count      = 1,
+        .p_swapchains         = &slot.swapchain,
+        .p_image_indices      = &image_index,
+    };
+
+    vk::Queue queue = state.presentation.queue;
+    Mutex* queue_mutex = present_queue_mutex_for(state);
+    queue_mutex.lock()!!;
+    defer queue_mutex.unlock();
+    vk::Result result = present_fn(queue, &info);
+    if (result == vk::Result.ERROR_DEVICE_LOST
+        || !present_result_consumes_acquisition(result)) return result;
+
+    vk::Result signal = fence_in_present
+        ? vk::Result.SUCCESS
+        : vk::queue_submit2(
+            queue:        queue,
+            submit_count: 0,
+            p_submits:    null,
+            fence:        fence,
+        );
+    slot.present_fence_pending[image_index] = signal == vk::Result.SUCCESS;
+    // Out of memory leaves no fence to wait for later, so the wait is here.
+    if (signal != vk::Result.SUCCESS && signal != vk::Result.ERROR_DEVICE_LOST) {
+        signal = vk::queue_wait_idle(queue);
+    }
+    return signal == vk::Result.ERROR_DEVICE_LOST ? signal : result;
+}
+
 fn void? vk_present_with(
     VkDeviceState* state,
     gpu::AcquiredImage* image,
@@ -1551,30 +1600,18 @@ fn void? vk_present_with(
         commit_present_after_loss(slot, image_slot, image);
         return;
     }
-    vk::Fence present_fence = slot.present_fences[image_index];
-    vk::SwapchainPresentFenceInfoEXT fence_info =
-        vk::swapchain_present_fence_info_ext()
-            .set_fences((&present_fence)[:1]);
-    vk::PresentInfoKHR info = {
-        .s_type               = vk::StructureType.PRESENT_INFO_KHR,
-        .p_next               = &fence_info,
-        .wait_semaphore_count = 1,
-        .p_wait_semaphores    = &slot.present_semaphores[image_index],
-        .swapchain_count      = 1,
-        .p_swapchains         = &slot.swapchain,
-        .p_image_indices      = &image_index,
-    };
 
-    Mutex* queue_mutex = present_queue_mutex_for(state);
-    queue_mutex.lock()!!;
-    vk::Result result = present_fn(state.presentation.queue, &info);
-    queue_mutex.unlock();
+    vk::Result result = present_with_fence(
+        state:       state,
+        slot:        slot,
+        image_index: image_index,
+        present_fn:  present_fn,
+    );
     if (absorb_device_loss(state, "present", result)) {
         commit_present_after_loss(slot, image_slot, image);
         return;
     }
     if (present_result_consumes_acquisition(result)) {
-        slot.present_fence_pending[image_index] = true;
         mark_texture_presented(image_slot);
     }
     commit_present_result(slot, image, result);

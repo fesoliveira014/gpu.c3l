@@ -419,6 +419,49 @@ fn void every_required_feature_is_reported_by_name() @test {
     }
 }
 
+fn bool? offers_ext_swapchain_maintenance(vk::PhysicalDevice physical_device, ZString extension) {
+    return extension.str_view() == "VK_EXT_swapchain_maintenance1";
+}
+
+fn bool? offers_khr_swapchain_maintenance(vk::PhysicalDevice physical_device, ZString extension) {
+    return extension.str_view() == "VK_KHR_swapchain_maintenance1";
+}
+
+fn bool? offers_every_extension(vk::PhysicalDevice physical_device, ZString extension) => true;
+
+struct SwapchainMaintenanceCase {
+    bool                                     instance_ext;
+    bool                                     instance_khr;
+    gpu::internal::vk::DeviceExtensionQueryFn device;
+    ZString                                  expected;
+}
+
+fn void swapchain_maintenance_needs_the_instance_extension_of_its_name() @test {
+    SwapchainMaintenanceCase[*] cases = {
+        { true, true, &offers_every_extension, "VK_EXT_swapchain_maintenance1" },
+        { true, true, &offers_ext_swapchain_maintenance, "VK_EXT_swapchain_maintenance1" },
+        { true, true, &offers_khr_swapchain_maintenance, "VK_KHR_swapchain_maintenance1" },
+        { false, true, &offers_every_extension, "VK_KHR_swapchain_maintenance1" },
+        { false, true, &offers_ext_swapchain_maintenance, null },
+        { true, false, &offers_khr_swapchain_maintenance, null },
+        { false, false, &offers_every_extension, null },
+        { true, true, &dynamic_state3_extension_query_host_oom, null },
+    };
+    foreach (i, &row : cases) {
+        gpu::internal::vk::VkInstanceCapabilities capabilities = {
+            .surface_maintenance     = row.instance_ext,
+            .surface_maintenance_khr = row.instance_khr,
+        };
+        ZString name = gpu::internal::vk::swapchain_maintenance_name(
+            &capabilities,
+            (vk::PhysicalDevice)(uptr)0xA0,
+            row.device,
+        );
+        assert((name == null) == (row.expected == null)
+            && (name == null || name.str_view() == row.expected.str_view()), "case %d", i);
+    }
+}
+
 fn bool? dynamic_state3_extension_absent(
     vk::PhysicalDevice physical_device,
     ZString extension,
@@ -1360,21 +1403,6 @@ fn void acceleration_structure_barrier_scopes_map_exactly() @test {
         ) == (ulong)vk::AccessFlagBits2.ACCESS_2_SHADER_READ_BIT
                 | (ulong)vk::AccessFlagBits2.ACCESS_2_SHADER_WRITE_BIT,
         "baseline shader scopes remain free of AS traversal access");
-}
-
-fn void presentation_requires_completion_fences() @test {
-    assert(gpu::internal::vk::presentation_maintenance_supported(
-        extension_supported: true,
-        feature_enabled:     vk::TRUE,
-    ));
-    assert(!gpu::internal::vk::presentation_maintenance_supported(
-        extension_supported: false,
-        feature_enabled:     vk::TRUE,
-    ));
-    assert(!gpu::internal::vk::presentation_maintenance_supported(
-        extension_supported: true,
-        feature_enabled:     vk::FALSE,
-    ));
 }
 
 struct SparseFeaturePlanCase {

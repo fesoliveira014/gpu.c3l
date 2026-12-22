@@ -182,6 +182,9 @@ gpu::destroy_swapchain(&device, swapchain)!;
 
 Always in that order. `resize_swapchain` and `destroy_swapchain` never
 wait; `wait_swapchain_presentations` is what retires pending presents.
+A driver without swapchain maintenance does not report the end of one
+presentation, so there the wait lasts until the presentation queue is through
+with the present and all work before it.
 Its `WAIT_TIMEOUT` (zero timeout is a nonblocking query) leaves everything
 intact; pump the platform event loop and retry. `RESOURCE_IN_USE` from
 resize or destroy after a successful wait means an

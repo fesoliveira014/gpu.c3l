@@ -11,11 +11,12 @@ const ZString DEBUG_UTILS_EXTENSION = "VK_EXT_debug_utils";
 const ZString SURFACE_EXTENSION              = "VK_KHR_surface";
 const ZString SURFACE_CAPABILITIES_EXTENSION = "VK_KHR_get_surface_capabilities2";
 const ZString SURFACE_MAINTENANCE_EXTENSION  = "VK_EXT_surface_maintenance1";
+const ZString SURFACE_MAINTENANCE_KHR_EXTENSION = "VK_KHR_surface_maintenance1";
 const ZString SURFACE_COLOR_SPACE_EXTENSION  = "VK_EXT_swapchain_colorspace";
 const ZString WAYLAND_SURFACE_EXTENSION = "VK_KHR_wayland_surface";
 const ZString XLIB_SURFACE_EXTENSION    = "VK_KHR_xlib_surface";
 const ZString WIN32_SURFACE_EXTENSION   = "VK_KHR_win32_surface";
-const uint MAX_INSTANCE_EXTENSIONS = 8;
+const uint MAX_INSTANCE_EXTENSIONS = 9;
 
 struct VkInstanceDesc {
     bool enable_validation;
@@ -29,6 +30,7 @@ struct VkInstanceCapabilities {
     bool debug_utils;
     bool surface;
     bool surface_maintenance;
+    bool surface_maintenance_khr;
     bool surface_color_space;
     bool win32_surface;
     bool wayland_surface;
@@ -73,9 +75,11 @@ fn VkInstanceCapabilities resolve_instance_capabilities(
     capabilities.surface = desc.enable_available_surfaces
         && supports(SURFACE_EXTENSION);
     if (capabilities.surface) {
-        capabilities.surface_maintenance =
-            supports(SURFACE_CAPABILITIES_EXTENSION)
+        bool surface_capabilities = supports(SURFACE_CAPABILITIES_EXTENSION);
+        capabilities.surface_maintenance = surface_capabilities
             && supports(SURFACE_MAINTENANCE_EXTENSION);
+        capabilities.surface_maintenance_khr = surface_capabilities
+            && supports(SURFACE_MAINTENANCE_KHR_EXTENSION);
         capabilities.surface_color_space =
             supports(SURFACE_COLOR_SPACE_EXTENSION);
         capabilities.wayland_surface =
@@ -141,9 +145,14 @@ fn VkInstanceCreateResult? create_vk_instance(VkInstanceDesc* desc) {
         }
         if (capabilities.surface) {
             extensions[extension_count++] = SURFACE_EXTENSION;
-            if (capabilities.surface_maintenance) {
+            if (capabilities.surface_maintenance || capabilities.surface_maintenance_khr) {
                 extensions[extension_count++] = SURFACE_CAPABILITIES_EXTENSION;
+            }
+            if (capabilities.surface_maintenance) {
                 extensions[extension_count++] = SURFACE_MAINTENANCE_EXTENSION;
+            }
+            if (capabilities.surface_maintenance_khr) {
+                extensions[extension_count++] = SURFACE_MAINTENANCE_KHR_EXTENSION;
             }
             if (capabilities.surface_color_space) {
                 extensions[extension_count++] = SURFACE_COLOR_SPACE_EXTENSION;

@@ -33,6 +33,7 @@ alias DeviceDispatchLoadFn = fn VkDeviceDispatch (
 
 const ZString SWAPCHAIN_EXTENSION             = "VK_KHR_swapchain";
 const ZString SWAPCHAIN_MAINTENANCE_EXTENSION = "VK_EXT_swapchain_maintenance1";
+const ZString SWAPCHAIN_MAINTENANCE_KHR_EXTENSION = "VK_KHR_swapchain_maintenance1";
 const ZString HDR_METADATA_EXTENSION          = "VK_EXT_hdr_metadata";
 const ZString DYNAMIC_STATE_3_EXTENSION       = "VK_EXT_extended_dynamic_state3";
 const ZString GENERATED_WORK_EXTENSION        = "VK_EXT_device_generated_commands";
@@ -86,6 +87,8 @@ struct VkPresentationState {
     vk::Queue      queue;
     Mutex          queue_mutex;
     SwapchainTable swapchains;
+    // Null without swapchain maintenance; only present_with_fence tells the two apart.
+    ZString        maintenance_extension;
 }
 
 struct VkShaderHeapState {
@@ -566,30 +569,41 @@ fn RayTracingCandidateSupport query_ray_tracing_candidate_support(
     };
 }
 
-fn bool presentation_maintenance_supported(
-    bool extension_supported,
-    uint feature_enabled,
+<* The name under which a driver offers swapchain maintenance, or null. A name
+   counts only with the instance extension it depends on. *>
+fn ZString swapchain_maintenance_name(
+    VkInstanceCapabilities* capabilities,
+    vk::PhysicalDevice physical_device,
+    DeviceExtensionQueryFn supports,
 ) {
-    return extension_supported && feature_enabled != 0;
+    if (capabilities.surface_maintenance
+        && (supports(physical_device, SWAPCHAIN_MAINTENANCE_EXTENSION) ?? false)) {
+        return SWAPCHAIN_MAINTENANCE_EXTENSION;
+    }
+    if (capabilities.surface_maintenance_khr
+        && (supports(physical_device, SWAPCHAIN_MAINTENANCE_KHR_EXTENSION) ?? false)) {
+        return SWAPCHAIN_MAINTENANCE_KHR_EXTENSION;
+    }
+    return null;
 }
 
-fn bool device_supports_swapchain_maintenance(
+<* The swapchain maintenance extension to enable on a device, or null. *>
+fn ZString query_swapchain_maintenance(
+    VkInstanceCapabilities* capabilities,
     vk::PhysicalDevice physical_device,
 ) @private {
-    if (!device_supports_extension(
+    ZString name = swapchain_maintenance_name(
+        capabilities,
         physical_device,
-        SWAPCHAIN_MAINTENANCE_EXTENSION,
-    )) return false;
-
+        &query_device_extension_support,
+    );
+    if (name == null) return null;
     vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT features =
         vk::physical_device_swapchain_maintenance1features_ext();
     vk::PhysicalDeviceFeatures2 features2 =
         vk::physical_device_features2().set_next(&features);
     vk::get_physical_device_features2(physical_device, &features2);
-    return presentation_maintenance_supported(
-        true,
-        features.swapchain_maintenance1,
-    );
+    return features.swapchain_maintenance1 != 0 ? name : null;
 }
 
 fn GeneratedWorkSupport resolve_generated_work_support(
@@ -698,9 +712,6 @@ fn gpu::Device? create_vk_device_with_probe(
             gpu::internal::resolve_runtime(&surface_data.runtime);
         if (surface_runtime != runtime_data) abort("gpu: mismatched Surface");
         presentation_surface = (vk::SurfaceKHR)surface_data.backend_surface;
-        if (!runtime_state.instance_capabilities.surface_maintenance) {
-            return gpu::UNSUPPORTED_FEATURE~;
-        }
     }
     return create_vk_device_from_runtime(
         config:                     &runtime_state.config,
@@ -795,6 +806,10 @@ fn gpu::Device? create_vk_device_from_runtime(
     debug_utils_enabled = runtime_state.instance_capabilities.debug_utils;
     if (state.presentation.enabled) {
         state.instance_dispatch.surface = runtime_state.dispatch.surface;
+        state.presentation.maintenance_extension = query_swapchain_maintenance(
+            &runtime_state.instance_capabilities,
+            physical_device,
+        );
     }
     state.physical_device = physical_device;
     state.acceleration_structures_enabled =
@@ -872,11 +887,6 @@ fn gpu::Device? create_vk_device_from_runtime(
         }
     }
 
-    bool swapchain_maintenance_extension = state.presentation.enabled
-        && device_supports_extension(
-            state.physical_device,
-            SWAPCHAIN_MAINTENANCE_EXTENSION,
-        );
     bool generated_work_extension = device_supports_extension(
         state.physical_device,
         GENERATED_WORK_EXTENSION,
@@ -890,8 +900,6 @@ fn gpu::Device? create_vk_device_from_runtime(
         vk::physical_device_device_generated_commands_features_ext();
     vk::PhysicalDeviceMaintenance5FeaturesKHR maintenance5_features =
         vk::physical_device_maintenance5features_khr();
-    vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT presentation_features =
-        vk::physical_device_swapchain_maintenance1features_ext();
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color_features =
         vk::physical_device_extended_dynamic_state3features_ext();
     vk::PhysicalDeviceVulkan13Features features13 =
@@ -934,12 +942,6 @@ fn gpu::Device? create_vk_device_from_runtime(
     }
     dynamic_color_features = dynamic_color_features.set_next(features13.p_next);
     features13 = features13.set_next(&dynamic_color_features);
-    if (swapchain_maintenance_extension) {
-        presentation_features = presentation_features.set_next(
-            features13.p_next,
-        );
-        features13 = features13.set_next(&presentation_features);
-    }
     vk::PhysicalDeviceVulkan12Features features12 =
         vk::physical_device_vulkan12features().set_next(&features13);
     vk::PhysicalDeviceVulkan11Features features11 =
@@ -965,13 +967,6 @@ fn gpu::Device? create_vk_device_from_runtime(
         v13:           &features13,
         dynamic_color: &dynamic_color_features,
     ).len) return gpu::UNSUPPORTED_FEATURE~;
-    if (state.presentation.enabled
-        && !presentation_maintenance_supported(
-            swapchain_maintenance_extension,
-            presentation_features.swapchain_maintenance1,
-        )) {
-        return gpu::UNSUPPORTED_FEATURE~;
-    }
     state.line_and_point_topology = query_dynamic_raster_properties(state.physical_device)
         .dynamic_primitive_topology_unrestricted != 0;
     state.storage_read_without_format = features2.features.shader_storage_image_read_without_format != 0;
@@ -1928,7 +1923,7 @@ fn void? create_logical_device_with_queue_infos(
     }
     dynamic_color_features = dynamic_color_features.set_next(features13.p_next);
     features13 = features13.set_next(&dynamic_color_features);
-    if (state.presentation.enabled) {
+    if (state.presentation.maintenance_extension != null) {
         presentation_features = presentation_features.set_next(
             features13.p_next,
         );
@@ -2034,17 +2029,13 @@ fn void? create_logical_device_with_queue_infos(
         extensions[extension_count++] = UNIFIED_IMAGE_LAYOUTS_EXTENSION;
     }
     if (state.presentation.enabled) {
-        if (!device_supports_extension(
-                state.physical_device,
-                SWAPCHAIN_EXTENSION,
-            ) || !device_supports_extension(
-                state.physical_device,
-                SWAPCHAIN_MAINTENANCE_EXTENSION,
-            )) {
+        if (!device_supports_extension(state.physical_device, SWAPCHAIN_EXTENSION)) {
             return gpu::UNSUPPORTED_FEATURE~;
         }
         extensions[extension_count++] = SWAPCHAIN_EXTENSION;
-        extensions[extension_count++] = SWAPCHAIN_MAINTENANCE_EXTENSION;
+        if (state.presentation.maintenance_extension != null) {
+            extensions[extension_count++] = state.presentation.maintenance_extension;
+        }
         if (state.hdr_metadata_enabled) {
             extensions[extension_count++] = HDR_METADATA_EXTENSION;
         }

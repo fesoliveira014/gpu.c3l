@@ -100,14 +100,10 @@ fn bool? vk_supports_presentation(
     if (state == null || backend_surface == null || adapter_index >= state.adapters.len) {
         abort("gpu: corrupt Surface");
     }
-    if (!instance_dispatch_supports_presentation(&state.dispatch)
-        || !state.instance_capabilities.surface_maintenance) return false;
+    if (!instance_dispatch_supports_presentation(&state.dispatch)) return false;
 
     vk::PhysicalDevice physical_device = state.adapters[adapter_index].physical_device;
-    if (!device_supports_extension(physical_device, SWAPCHAIN_EXTENSION)
-        || !device_supports_swapchain_maintenance(physical_device)) {
-        return false;
-    }
+    if (!device_supports_extension(physical_device, SWAPCHAIN_EXTENSION)) return false;
 
     QueueFamilies? selection = select_queue_families_for_surface(
         state,

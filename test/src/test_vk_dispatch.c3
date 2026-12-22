@@ -49,7 +49,8 @@ fn bool supports_win32_instance_extensions(ZString name) {
 
 fn bool supports_surface_maintenance_without_capabilities2(ZString name) {
     return name.str_view() == gpu::internal::vk::SURFACE_EXTENSION.str_view()
-        || name.str_view() == gpu::internal::vk::SURFACE_MAINTENANCE_EXTENSION.str_view();
+        || name.str_view() == gpu::internal::vk::SURFACE_MAINTENANCE_EXTENSION.str_view()
+        || name.str_view() == gpu::internal::vk::SURFACE_MAINTENANCE_KHR_EXTENSION.str_view();
 }
 
 fn void capture_instance_message(
@@ -133,8 +134,8 @@ fn void instance_capabilities_require_request_and_support() @test {
     );
     assert(capabilities.debug_utils, "requested supported debug utils are enabled");
     assert(capabilities.surface, "requested supported surface discovery is enabled");
-    assert(capabilities.surface_maintenance,
-        "requested supported surface maintenance is enabled");
+    assert(capabilities.surface_maintenance && capabilities.surface_maintenance_khr,
+        "requested supported surface maintenance is enabled under both names");
     assert(capabilities.surface_color_space, "available surface color spaces are enabled");
     assert(capabilities.win32_surface, "available Win32 surface support is enabled");
     assert(capabilities.wayland_surface, "available Wayland surface support is enabled");
@@ -156,7 +157,7 @@ fn void instance_capabilities_require_request_and_support() @test {
         &desc,
         &supports_surface_maintenance_without_capabilities2,
     );
-    assert(!capabilities.surface_maintenance,
+    assert(!capabilities.surface_maintenance && !capabilities.surface_maintenance_khr,
         "surface maintenance requires get-surface-capabilities2");
 
     desc.enable_available_surfaces = false;

@@ -60,6 +60,9 @@ raster and color state used by `GraphicsState`
 lacks any of these fails `create_device` with `UNSUPPORTED_FEATURE`, and
 `DeviceSupport.unmet_requirement` names what is missing.
 
+Presentation needs `VK_KHR_swapchain`. `VK_EXT_swapchain_maintenance1`, or its
+KHR name, is used where the driver has it.
+
 Optional capabilities are reported in `DeviceCaps`: asynchronous compute,
 indirect-count draws, generated work, line and point topology, line polygon
 mode, clip distance, sparse textures, anisotropy, timestamps, and workload

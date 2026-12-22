@@ -55,6 +55,9 @@ struct DeviceFeatureChainCapture {
     bool deferred_host_operations_extension;
     bool ray_tracing_maintenance1_extension;
     bool storage_read_without_format;
+    bool swapchain_extension;
+    uint swapchain_maintenance_extensions;
+    bool swapchain_maintenance_enabled;
 }
 
 fn void capture_baseline_support_diagnostic(
@@ -115,6 +118,11 @@ fn vk::Result capture_device_feature_chain(
             capture.deferred_host_operations_extension = true;
         } else if (extension == "VK_KHR_ray_tracing_maintenance1") {
             capture.ray_tracing_maintenance1_extension = true;
+        } else if (extension == "VK_KHR_swapchain") {
+            capture.swapchain_extension = true;
+        } else if (extension == "VK_EXT_swapchain_maintenance1"
+            || extension == "VK_KHR_swapchain_maintenance1") {
+            capture.swapchain_maintenance_extensions++;
         }
     }
 
@@ -218,6 +226,11 @@ fn vk::Result capture_device_feature_chain(
             capture.ray_tracing_pipeline_trace_rays_indirect2_enabled =
                 maintenance1.ray_tracing_pipeline_trace_rays_indirect2
                     == vk::TRUE;
+        } else if (feature.s_type
+            == vk::StructureType.PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT) {
+            capture.swapchain_maintenance_enabled =
+                ((vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT*)feature)
+                    .swapchain_maintenance1 == vk::TRUE;
         }
         feature = feature.p_next;
     }
@@ -1523,39 +1536,65 @@ fn void adapter_desc_creation_reuses_runtime_discovery() @test {
     gpu::destroy_runtime(&runtime)!!;
 }
 
-fn void presentation_device_creation_requires_instance_maintenance() @test {
-    gpu::internal::vk::VkRuntimeState* runtime_state =
-        mem::new(gpu::internal::vk::VkRuntimeState);
-    runtime_state.adapters = mem::new_array(
-        gpu::internal::vk::VkAdapterState,
-        1,
-    );
-    gpu::Runtime runtime = gpu::internal::register_runtime(
-        state:         runtime_state,
-        adapter_count: 1,
-    )!!;
+fn vk::Result every_family_presents(
+    vk::PhysicalDevice physical_device,
+    uint family,
+    vk::SurfaceKHR surface,
+    vk::Bool32* supported,
+) @private {
+    *supported = vk::TRUE;
+    return vk::Result.SUCCESS;
+}
+
+<* A driver without swapchain maintenance still gets a presentation device;
+   the instance capabilities stand for such a driver. *>
+fn void presentation_device_enables_swapchain_maintenance_where_offered() @test {
+    gpu::RuntimeDesc desc = { .application_name = "gpu_vk_presentation_device_test" };
+    gpu::Runtime runtime = gpu::create_runtime(&desc)!!;
     defer gpu::destroy_runtime(&runtime)!!;
+    gpu::internal::vk::VkRuntimeState* runtime_state =
+        gpu::internal::resolve_runtime(&runtime).state;
+    runtime_state.dispatch.surface.get_surface_support = &every_family_presents;
+    // The surface below is not a native one.
+    runtime_state.dispatch.surface.destroy_surface = null;
     gpu::Surface surface = gpu::internal::register_surface(&runtime, (void*)1)!!;
     defer gpu::destroy_surface(&surface)!!;
-    gpu::AdapterList adapters = gpu::enumerate_adapters(&runtime);
-    gpu::Adapter adapter = adapters.get(0);
     gpu::DeviceDesc device_desc = { .surface = surface };
-    gpu::internal::vk::DeviceCreationProbe probe;
+    gpu::AdapterList adapters = gpu::enumerate_adapters(&runtime);
+    gpu::Adapter adapter;
+    for (uint i = 0; i < adapters.count; i++) {
+        adapter = adapters.get(i);
+        if (gpu::supports_device_desc(&adapter)!!.supported) break;
+    }
+    vk::PhysicalDevice physical_device =
+        runtime_state.adapters[adapter.adapter_index].physical_device;
 
-    assert(
-        @catch(gpu::internal::vk::create_vk_device_with_probe(
-            adapter:          &adapter,
-            device_desc:      &device_desc,
-            retained_runtime: &runtime,
-            probe:            &probe,
-        )) == gpu::UNSUPPORTED_FEATURE,
-        "presentation creation requires instance maintenance support"
-    );
-    assert(
-        probe.reached == gpu::internal::vk::DeviceCreationCheckpoint.NONE
-            && probe.rollback_count == 0,
-        "the instance capability gate precedes backend device mutation"
-    );
+    gpu::internal::vk::VkInstanceCapabilities offered = runtime_state.instance_capabilities;
+    gpu::internal::vk::VkInstanceCapabilities khr_only = offered;
+    khr_only.surface_maintenance = false;
+    gpu::internal::vk::VkInstanceCapabilities none = khr_only;
+    none.surface_maintenance_khr = false;
+    foreach (&capabilities : (gpu::internal::vk::VkInstanceCapabilities[]){ offered, khr_only, none }) {
+        runtime_state.instance_capabilities = *capabilities;
+        bool maintained = gpu::internal::vk::query_swapchain_maintenance(capabilities, physical_device) != null;
+        assert(!maintained || capabilities.surface_maintenance || capabilities.surface_maintenance_khr);
+        DeviceFeatureChainCapture capture;
+        gpu::internal::vk::DeviceCreationProbe probe;
+        gpu::internal::vk::DeviceCreationOps creation_ops = {
+            .user_data = &capture,
+            .create    = &capture_device_feature_chain,
+        };
+        assert(run_injected_device_create(
+            runtime:      &runtime,
+            adapter:      &adapter,
+            device_desc:  &device_desc,
+            probe:        &probe,
+            creation_ops: &creation_ops,
+        ) == gpu::UNSUPPORTED_BACKEND, "creation reaches vkCreateDevice with and without the extension");
+        assert(capture.swapchain_extension
+            && capture.swapchain_maintenance_extensions == (uint)(maintained ? 1 : 0)
+            && capture.swapchain_maintenance_enabled == maintained);
+    }
 }
 
 fn void device_creation_rolls_back_each_checkpoint() @test {

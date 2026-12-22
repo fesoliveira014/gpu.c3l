@@ -12,6 +12,7 @@ const uint PRESENT_WAIT_CAPTURE_CAPACITY =
     gpu::internal::vk::MAX_SWAPCHAIN_IMAGES;
 
 const ulong ACQUIRE_FINITE_TIMEOUT_NS = 2_000_000;
+const ulong PRESENT_FENCE_WAIT_NS = 1_000_000_000;
 const ulong ACQUIRE_FIXTURE_OWNER = 101;
 
 uint unified_submit_buffer_count;
@@ -61,6 +62,7 @@ uint borrowed_view_swapchain_creates;
 uint borrowed_view_swapchain_destroys;
 uint borrowed_view_acquires;
 
+vk::Fence captured_present_fence;
 uint captured_fence_wait_calls;
 uint captured_fence_wait_count;
 vk::Fence[PRESENT_WAIT_CAPTURE_CAPACITY] captured_fence_wait_fences;
@@ -367,13 +369,15 @@ fn vk::Result capture_present(
     assert(info.swapchain_count == 1, "present seam receives one swapchain");
     assert(info.wait_semaphore_count == 1,
         "present seam receives one render wait");
-    assert(info.p_next != null,
-        "present attaches private presentation completion");
-    vk::SwapchainPresentFenceInfoEXT* fence_info =
-        (vk::SwapchainPresentFenceInfoEXT*)info.p_next;
-    assert(fence_info.swapchain_count == 1
-        && fence_info.p_fences[0] != null,
-        "present completion covers the submitted swapchain");
+    captured_present_fence = (vk::Fence)null;
+    if (info.p_next != null) {
+        vk::SwapchainPresentFenceInfoEXT* fence_info =
+            (vk::SwapchainPresentFenceInfoEXT*)info.p_next;
+        assert(fence_info.swapchain_count == 1
+            && fence_info.p_fences[0] != null,
+            "present completion covers the submitted swapchain");
+        captured_present_fence = fence_info.p_fences[0];
+    }
     captured_present_calls++;
     return vk::Result.SUCCESS;
 }
@@ -739,6 +743,8 @@ fn void present_path_guards_precede_native_mutation() @test {
     gpu::internal::vk::VkDeviceState* state =
         gpu::internal::device_slots[device.index].data.state;
     state.presentation.queue_mutex.init()!!;
+    state.presentation.maintenance_extension =
+        gpu::internal::vk::SWAPCHAIN_MAINTENANCE_EXTENSION;
 
     gpu::internal::vk::SwapchainCell[gpu::MAX_SWAPCHAINS] cells;
     state.presentation.swapchains.owner = gpu::internal::resource_owner_tag(
@@ -810,6 +816,71 @@ fn void present_path_guards_precede_native_mutation() @test {
         "present replay reaches no second native mutation");
     assert(capture.calls == 1 && capture.last.category.public_contract,
         "present replay emits one contract diagnostic");
+}
+
+fn vk::Result refuse_present(vk::Queue queue, vk::PresentInfoKHR* info) {
+    return vk::Result.ERROR_OUT_OF_HOST_MEMORY;
+}
+
+<* With swapchain maintenance the present carries the fence; without it the
+   queue signals the fence behind the present. *>
+fn void present_fence_signals_with_and_without_swapchain_maintenance() @test {
+    uint validation_errors;
+    defer assert(validation_errors == 0, "the fence submission is valid");
+    gpu::RuntimeDesc runtime_desc = {
+        .enable_vulkan_validation = true,
+        .application_name = "gpu_present_fence_test",
+        .debug_callback   = &report_simulated_swapchain_validation,
+        .debug_user_data  = &validation_errors,
+    };
+    gpu::Device device = create_test_device(&runtime_desc)!!;
+    defer destroy_test_device(&device)!!;
+    gpu::internal::vk::VkDeviceState* state =
+        gpu::internal::device_slots[device.index].data.state;
+    state.presentation.queue_mutex.init()!!;
+    state.presentation.queue = state.graphics_queue;
+    BorrowedSwapchainFixture fixture;
+    install_borrowed_swapchain(state, &fixture);
+    defer restore_borrowed_swapchain(&fixture);
+    gpu::internal::vk::SwapchainSlot* slot = fixture.live_slot;
+    vk::Fence fence = slot.present_fences[0];
+    gpu::CompletionPoint rendered = {
+        .device  = device,
+        .payload = 1ull << gpu::internal::COMPLETION_QUEUE_BITS,
+    };
+
+    ZString[*] extensions = {
+        gpu::internal::vk::SWAPCHAIN_MAINTENANCE_EXTENSION,
+        gpu::internal::vk::SWAPCHAIN_MAINTENANCE_KHR_EXTENSION,
+        null,
+    };
+    foreach (extension : extensions) {
+        state.presentation.maintenance_extension = extension;
+        gpu::AcquiredImage image = gpu::acquire_next_image(&device, fixture.swapchain)!!;
+        gpu::internal::vk::commit_swapchain_submit(slot, rendered);
+
+        state.device_dispatch.presentation.queue_present = &refuse_present;
+        assert(@catch(gpu::present(&device, &image, rendered)) == gpu::OUT_OF_HOST_MEMORY);
+        assert(!slot.present_fence_pending[0] && image.readiness.is_valid(),
+            "a refused present owes no fence");
+
+        state.device_dispatch.presentation.queue_present = &capture_present;
+        gpu::present(&device, &image, rendered)!!;
+        assert(slot.present_fence_pending[0], "a present owes its fence");
+        assert(captured_present_fence == (extension != null ? fence : (vk::Fence)null));
+        // The fixture has no completed render for these semaphores; free both for the next acquire.
+        slot.acquire_retirements[0] = {};
+        slot.acquire_retirements[1] = {};
+        if (extension != null) {
+            assert(@catch(gpu::wait_swapchain_presentations(&device, fixture.swapchain, 0)) == gpu::WAIT_TIMEOUT,
+                "only the native presentation signals this fence");
+            slot.present_fence_pending[0] = false;
+            continue;
+        }
+        gpu::wait_swapchain_presentations(&device, fixture.swapchain, PRESENT_FENCE_WAIT_NS)!!;
+        assert(!slot.present_fence_pending[0], "the queue signals the fence without the extension");
+    }
+    gpu::internal::vk::vk_destroy_swapchain(state, fixture.swapchain)!!;
 }
 
 fn void present_oom_preserves_the_acquisition_for_retry() @test {
