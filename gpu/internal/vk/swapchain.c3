@@ -361,6 +361,8 @@ fn bool absorb_present_fence_loss(
     return true;
 }
 
+<* Whether every presentation is over. A signaled fence stays pending: a caller
+   that goes on presenting still has to reset it, and release destroys it. *>
 fn bool? poll_present_fences_with(
     VkDeviceState* state,
     SwapchainSlot* slot,
@@ -382,17 +384,15 @@ fn bool? poll_present_fences_with(
         )) {
             return true;
         }
-        if (result == vk::Result.SUCCESS) {
-            slot.present_fence_pending[i] = false;
-        } else if (result == vk::Result.NOT_READY) {
+        if (result == vk::Result.NOT_READY) {
             ready = false;
-        } else {
-            check_backend_result(
-                state,
-                "poll swapchain presentation retirement",
-                result,
-            )!;
+            continue;
         }
+        check_backend_result(
+            state,
+            "poll swapchain presentation retirement",
+            result,
+        )!;
     }
     return ready;
 }

@@ -1830,6 +1830,7 @@ fn void present_fences_retire_without_waiting() @test {
     slot.present_fence_pending[0] = true;
     slot.image_count = 1;
     captured_fence_status_calls = 0;
+    captured_fence_reset_calls = 0;
 
     bool ready = gpu::internal::vk::poll_present_fences_with(
         &state,
@@ -1846,8 +1847,17 @@ fn void present_fences_retire_without_waiting() @test {
         &slot,
         &capture_fence_ready,
     )!!;
-    assert(ready && !slot.present_fence_pending[0],
-        "signaled presentation fences retire without a wait");
+    assert(ready, "signaled presentation fences retire without a wait");
+
+    gpu::internal::vk::prepare_present_fence_with(
+        state:       &state,
+        slot:        &slot,
+        image_index: 0,
+        status_fn:   &capture_fence_ready,
+        reset_fn:    &capture_fence_reset,
+    )!!;
+    assert(!slot.present_fence_pending[0] && captured_fence_reset_calls == 1,
+        "a present after a refused release resets the signaled fence");
 }
 
 fn void present_fence_reuse_is_nonblocking() @test {
