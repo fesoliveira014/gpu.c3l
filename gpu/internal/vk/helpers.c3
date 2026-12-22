@@ -285,10 +285,12 @@ fn void? check_enumeration_result(vk::Result result) @private {
     return check(result);
 }
 
+<* Whether creating the cache without its blob may succeed where `result` came
+   back. Intel's Windows driver reports a damaged blob as out of host memory; a
+   real shortage fails again without the blob. *>
 fn bool pipeline_cache_blob_retryable(vk::Result result) @private {
     switch (result) {
         case vk::Result.SUCCESS:
-        case vk::Result.ERROR_OUT_OF_HOST_MEMORY:
         case vk::Result.ERROR_OUT_OF_DEVICE_MEMORY:
         case vk::Result.ERROR_DEVICE_LOST:
             return false;

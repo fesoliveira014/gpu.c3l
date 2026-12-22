@@ -225,7 +225,7 @@ fn void pipeline_and_cache_result_mapping_preserves_fatal_faults() @test {
     assert(unknown_retryable, "unknown warm blob rejection retries empty");
     assert(validation_retryable, "validation warm blob rejection retries empty");
     assert(!gpu::internal::vk::pipeline_cache_blob_retryable(vk::Result.SUCCESS), "success never retries");
-    assert(!gpu::internal::vk::pipeline_cache_blob_retryable(vk::Result.ERROR_OUT_OF_HOST_MEMORY), "host OOM never retries");
+    assert(gpu::internal::vk::pipeline_cache_blob_retryable(vk::Result.ERROR_OUT_OF_HOST_MEMORY), "host OOM from a warm blob retries empty");
     assert(!gpu::internal::vk::pipeline_cache_blob_retryable(vk::Result.ERROR_OUT_OF_DEVICE_MEMORY), "device OOM never retries");
     assert(!gpu::internal::vk::pipeline_cache_blob_retryable(vk::Result.ERROR_DEVICE_LOST), "device loss never retries");
 }
