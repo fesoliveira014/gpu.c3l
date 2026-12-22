@@ -168,10 +168,11 @@ fn DeviceSupport? evaluate_device_desc_support(
                     : "queue topology",
         };
     }
-    if (!gpu::internal::vk::vk_adapter_supports_device_baseline(
+    String unmet_baseline = gpu::internal::vk::vk_adapter_unmet_baseline(
         data.state,
         adapter.adapter_index,
-    )) {
+    );
+    if (unmet_baseline.len) {
         if (creation_diagnostics) {
             gpu::internal::vk::validate_device_baseline_support(
                 data.state,
@@ -180,7 +181,7 @@ fn DeviceSupport? evaluate_device_desc_support(
         }
         return {
             .supported         = false,
-            .unmet_requirement = "device baseline",
+            .unmet_requirement = unmet_baseline,
         };
     }
 

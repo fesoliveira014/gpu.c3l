@@ -589,6 +589,22 @@ fn void? vk_cmd_set_graphics_state(
     if (!graphics_state_settable(record.state)) {
         return gpu::COMMAND_RECORDING_ERROR~;
     }
+    if (state.raster.topology != gpu::PrimitiveTopology.TRIANGLES
+        && !record.device_state.line_and_point_topology) {
+        return report_contract_failure(
+            state:               record.device_state,
+            operation:           "cmd_set_graphics_state",
+            public_fault:        gpu::UNSUPPORTED_FEATURE,
+            resource_kind:       gpu::DebugResourceKind.COMMAND_LIST,
+            has_public_identity: false,
+            index:               0,
+            generation:          0,
+            debug_name:          null,
+            rejected_field:      "state.raster.topology",
+            invariant:           "LINES and POINTS require DeviceCaps.line_and_point_topology",
+            backend_text:        null,
+        )~;
+    }
     LoweredGraphicsState graphics = lower_graphics_state(state);
     emit_graphics_state(commands, &graphics);
     record.graphics_state_initialized = true;

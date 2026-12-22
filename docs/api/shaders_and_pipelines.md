@@ -104,6 +104,10 @@ in `GraphicsState`:
 | `depth` | `DepthState` | test, write, compare |
 | `color` | `ColorState` | one `ColorTargetState` per color format |
 
+`LINES` and `POINTS` need `DeviceCaps.line_and_point_topology`; without it
+`cmd_set_graphics_state` returns `UNSUPPORTED_FEATURE`. Draw a wide line or a
+point as triangles where every device must show it.
+
 `render_geometry_state(width, height)` returns a full-area viewport and
 scissor with triangles, no culling, no depth, and an empty color packet.
 Fill `color.targets` before drawing:

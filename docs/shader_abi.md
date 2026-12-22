@@ -285,6 +285,10 @@ float lit = sample_shadow_2d(root.shadow_map, root.shadow_sampler, vec3(uv, dept
 uint id = gpu_fetch_uint(root.stencil_mask, ivec2(coord), 0);
 ```
 
+Reading a storage image needs
+`TextureFormatFeatures.storage_read_without_format` for its format; ask
+`get_texture_format_support`.
+
 `gpu_fetch_uint` reads binding 0 through a `utexture2D` alias, the same
 aliasing the shadow sampler uses on binding 2, so integer-format textures
 published with `create_texture_view` are readable without a sampler.

@@ -209,7 +209,10 @@ reports which usages, filters, and sample counts one `Format` supports.
 
 `TextureFormatFeatures.storage_read_without_format` and
 `storage_write_without_format` give independent access directions for
-unformatted storage images. Use `supports_texture_desc` to check the full
+unformatted storage images. The descriptor heap names no formats, so a shader
+may read a storage image through it only where the format has the first flag.
+Older integrated graphics lack it for some formats, `RGBA8_UNORM` among them;
+sample such a texture instead. Use `supports_texture_desc` to check the full
 combination of format, shape and usage.
 
 Four creation forms:

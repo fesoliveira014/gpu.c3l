@@ -37,7 +37,7 @@ fn void descriptor_support_is_semantic_and_does_not_enable_state() @test {
     assert(gpu::internal::vk::stub_device_support_query_count() == 0);
 }
 
-fn void unsupported_baseline_names_the_semantic_requirement() @test {
+fn void unsupported_baseline_names_the_missing_feature() @test {
     gpu::internal::vk::stub_set_adapter_count(1);
     gpu::internal::vk::stub_set_device_baseline_support(false);
     gpu::internal::vk::stub_reset_device_counts();
@@ -49,7 +49,7 @@ fn void unsupported_baseline_names_the_semantic_requirement() @test {
     DeviceSupport support = gpu::supports_device_desc(&adapter)!!;
 
     assert(!support.supported);
-    assert(support.unmet_requirement == "device baseline");
+    assert(support.unmet_requirement == "shaderInt64");
 }
 
 fn void single_queue_support_and_creation_publish_one_identity() @test {

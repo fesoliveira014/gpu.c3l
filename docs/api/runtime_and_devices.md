@@ -104,6 +104,12 @@ if (!support.supported) io::printn(support.unmet_requirement);
 bool can_present = gpu::supports_presentation(&adapter, &surface)!;
 ```
 
+`unmet_requirement` is a static label. For the requests of the description it
+says which one, such as `mesh shaders` or `presentation`. For the
+[device profile](../features_and_limitations.md#required-device-profile) it is
+the Vulkan name of what the driver lacks, such as `shaderInt64` or
+`VK_EXT_extended_dynamic_state3`, so a program can tell its user.
+
 `supports_device_desc` with `null` tests the default description.
 `create_device` is still authoritative; system state can change between the
 two calls.
@@ -176,6 +182,8 @@ uint max_targets = caps.max_color_attachments;
 - selected queue roles, `async_compute`, and `presentation_enabled`;
 - `draw_indirect_count`, `generated_work`, `line_polygon_mode`,
   `clip_distance`, `sample_rate_shading`;
+- `line_and_point_topology`: draws may use `LINES` and `POINTS`. AMD cards on
+  Linux and most Intel graphics lack it and draw `TRIANGLES` only;
 - `scalar_block_layout`, `int64_buffer_atomics`, `int64_shared_atomics`, and
   `subgroups` (`SubgroupCaps`: the subgroup `size`, the supported operation
   groups, and the stages with subgroup operations). The device enables each

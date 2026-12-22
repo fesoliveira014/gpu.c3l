@@ -143,6 +143,8 @@ struct VkDeviceState @public {
     vk::ShaderStageFlags       mesh_push_stages;
     bool                       unified_layouts;
     bool                       unified_layouts_extension;
+    bool                       line_and_point_topology;
+    bool                       storage_read_without_format;
     // Leaf lock: nothing else is taken while it is held.
     Mutex                      pending_init_mutex;
     PendingTextureInits        pending_inits;
@@ -193,6 +195,7 @@ struct CapsInputs {
     bool                     line_polygon_mode;
     bool                     clip_distance;
     bool                     sample_rate_shading;
+    bool                     line_and_point_topology;
     uint                     texture_capacity;
     uint                     sampler_capacity;
     GeneratedWorkSupport     generated_work;
@@ -955,16 +958,13 @@ fn gpu::Device? create_vk_device_from_runtime(
         state.physical_device,
         state,
     )!;
-    vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =
-        query_dynamic_raster_properties(state.physical_device);
-    check_required_features(
-        base:               &features2.features,
-        v11:                &features11,
-        v12:                &features12,
-        v13:                &features13,
-        dynamic_color:      &dynamic_color_features,
-        dynamic_properties: &dynamic_properties,
-    )!;
+    if (missing_required_feature(
+        base:          &features2.features,
+        v11:           &features11,
+        v12:           &features12,
+        v13:           &features13,
+        dynamic_color: &dynamic_color_features,
+    ).len) return gpu::UNSUPPORTED_FEATURE~;
     if (state.presentation.enabled
         && !presentation_maintenance_supported(
             swapchain_maintenance_extension,
@@ -972,6 +972,9 @@ fn gpu::Device? create_vk_device_from_runtime(
         )) {
         return gpu::UNSUPPORTED_FEATURE~;
     }
+    state.line_and_point_topology = query_dynamic_raster_properties(state.physical_device)
+        .dynamic_primitive_topology_unrestricted != 0;
+    state.storage_read_without_format = features2.features.shader_storage_image_read_without_format != 0;
     state.draw_indirect_count = features12.draw_indirect_count != 0;
     state.scalar_block_layout = features12.scalar_block_layout != 0;
     state.int64_buffer_atomics = features12.shader_buffer_int64atomics != 0;
@@ -995,7 +998,7 @@ fn gpu::Device? create_vk_device_from_runtime(
     ShaderHeapSupport queried_support;
     if (shader_heap_support == null) {
         queried_support = {
-            .indexing = heap_indexing_supported(
+            .missing_feature = missing_heap_feature(
                 &features2.features,
                 &features12,
             ),
@@ -1248,6 +1251,7 @@ fn gpu::Device? create_vk_device_from_runtime(
         .line_polygon_mode     = line_polygon_mode,
         .clip_distance         = clip_distance,
         .sample_rate_shading   = sample_rate_shading,
+        .line_and_point_topology = state.line_and_point_topology,
         .texture_capacity      = state.shader_heap.texture_capacity,
         .sampler_capacity      = state.shader_heap.sampler_capacity,
         .generated_work        = state.generated_work,
@@ -1468,32 +1472,35 @@ fn void destroy_state(VkDeviceState* state) @private {
     mem::free(state);
 }
 
-<* Gate required device features and unrestricted dynamic topology.
+<* The Vulkan name of the first required feature a device lacks, or "".
    Pure, so it is unit-testable without a device. *>
-fn void? check_required_features(
+fn String missing_required_feature(
     vk::PhysicalDeviceFeatures* base,
     vk::PhysicalDeviceVulkan11Features* v11,
     vk::PhysicalDeviceVulkan12Features* v12,
     vk::PhysicalDeviceVulkan13Features* v13,
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT* dynamic_color,
-    vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT* dynamic_properties,
 ) {
-    if (base.shader_int64 == 0)          return gpu::UNSUPPORTED_FEATURE~;
-    if (base.multi_draw_indirect == 0)   return gpu::UNSUPPORTED_FEATURE~;
-    if (base.independent_blend == 0)     return gpu::UNSUPPORTED_FEATURE~;
-    if (base.depth_bias_clamp == 0)      return gpu::UNSUPPORTED_FEATURE~;
-    if (v11.shader_draw_parameters == 0) return gpu::UNSUPPORTED_FEATURE~;
-    if (v12.buffer_device_address == 0)  return gpu::UNSUPPORTED_FEATURE~;
-    if (v12.timeline_semaphore == 0)     return gpu::UNSUPPORTED_FEATURE~;
-    if (v13.synchronization2 == 0)       return gpu::UNSUPPORTED_FEATURE~;
-    if (v13.dynamic_rendering == 0)      return gpu::UNSUPPORTED_FEATURE~;
-    if (v13.shader_zero_initialize_workgroup_memory == 0) return gpu::UNSUPPORTED_FEATURE~;
-    if (!required_dynamic_color_features_supported(dynamic_color)) {
-        return gpu::UNSUPPORTED_FEATURE~;
+    if (base.shader_int64 == 0)          return "shaderInt64";
+    if (base.multi_draw_indirect == 0)   return "multiDrawIndirect";
+    if (base.independent_blend == 0)     return "independentBlend";
+    if (base.depth_bias_clamp == 0)      return "depthBiasClamp";
+    if (v11.shader_draw_parameters == 0) return "shaderDrawParameters";
+    if (v12.buffer_device_address == 0)  return "bufferDeviceAddress";
+    if (v12.timeline_semaphore == 0)     return "timelineSemaphore";
+    if (v13.synchronization2 == 0)       return "synchronization2";
+    if (v13.dynamic_rendering == 0)      return "dynamicRendering";
+    if (v13.shader_zero_initialize_workgroup_memory == 0) return "shaderZeroInitializeWorkgroupMemory";
+    if (dynamic_color.extended_dynamic_state3color_blend_enable == 0) {
+        return "extendedDynamicState3ColorBlendEnable";
     }
-    if (dynamic_properties.dynamic_primitive_topology_unrestricted == 0) {
-        return gpu::UNSUPPORTED_FEATURE~;
+    if (dynamic_color.extended_dynamic_state3color_blend_equation == 0) {
+        return "extendedDynamicState3ColorBlendEquation";
     }
+    if (dynamic_color.extended_dynamic_state3color_write_mask == 0) {
+        return "extendedDynamicState3ColorWriteMask";
+    }
+    return "";
 }
 
 fn vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT
@@ -1504,15 +1511,6 @@ query_dynamic_raster_properties(vk::PhysicalDevice physical_device) {
         vk::physical_device_properties2().set_next(&dynamic_properties);
     vk::get_physical_device_properties2(physical_device, &properties2);
     return dynamic_properties;
-}
-
-fn bool required_dynamic_color_features_supported(
-    vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT* features,
-) {
-    return features != null
-        && features.extended_dynamic_state3color_blend_enable != 0
-        && features.extended_dynamic_state3color_blend_equation != 0
-        && features.extended_dynamic_state3color_write_mask != 0;
 }
 
 <* Optional non-solid polygon rasterization support. Pure. *>
@@ -1539,24 +1537,31 @@ fn gpu::DepthResolveSupport depth_resolve_support(vk::ResolveModeFlags modes) {
     };
 }
 
-<* Features required by the heap-access shader helpers. Pure. *>
-fn bool heap_shared_features_supported(vk::PhysicalDeviceFeatures* base, vk::PhysicalDeviceVulkan12Features* v12) {
-    return base.shader_storage_image_read_without_format != 0
-        && base.shader_storage_image_write_without_format != 0
-        && base.shader_sampled_image_array_dynamic_indexing != 0
-        && base.shader_storage_image_array_dynamic_indexing != 0
-        && v12.runtime_descriptor_array != 0
-        && v12.shader_sampled_image_array_non_uniform_indexing != 0
-        && v12.shader_storage_image_array_non_uniform_indexing != 0;
-}
-
-<* Shared set plus the update-after-bind bits the set path needs. Pure. *>
-fn bool heap_indexing_supported(vk::PhysicalDeviceFeatures* base, vk::PhysicalDeviceVulkan12Features* v12) {
-    return heap_shared_features_supported(base, v12)
-        && v12.descriptor_binding_partially_bound != 0
-        && v12.descriptor_binding_sampled_image_update_after_bind != 0
-        && v12.descriptor_binding_storage_image_update_after_bind != 0
-        && v12.descriptor_binding_update_unused_while_pending != 0;
+<* The Vulkan name of the first feature the descriptor heap needs and a device
+   lacks, or "". Reading storage images without a format is not one: that is
+   TextureFormatFeatures.storage_read_without_format of each format. Pure. *>
+fn String missing_heap_feature(vk::PhysicalDeviceFeatures* base, vk::PhysicalDeviceVulkan12Features* v12) {
+    if (base.shader_storage_image_write_without_format == 0)   return "shaderStorageImageWriteWithoutFormat";
+    if (base.shader_sampled_image_array_dynamic_indexing == 0) return "shaderSampledImageArrayDynamicIndexing";
+    if (base.shader_storage_image_array_dynamic_indexing == 0) return "shaderStorageImageArrayDynamicIndexing";
+    if (v12.runtime_descriptor_array == 0)                     return "runtimeDescriptorArray";
+    if (v12.shader_sampled_image_array_non_uniform_indexing == 0) {
+        return "shaderSampledImageArrayNonUniformIndexing";
+    }
+    if (v12.shader_storage_image_array_non_uniform_indexing == 0) {
+        return "shaderStorageImageArrayNonUniformIndexing";
+    }
+    if (v12.descriptor_binding_partially_bound == 0) return "descriptorBindingPartiallyBound";
+    if (v12.descriptor_binding_sampled_image_update_after_bind == 0) {
+        return "descriptorBindingSampledImageUpdateAfterBind";
+    }
+    if (v12.descriptor_binding_storage_image_update_after_bind == 0) {
+        return "descriptorBindingStorageImageUpdateAfterBind";
+    }
+    if (v12.descriptor_binding_update_unused_while_pending == 0) {
+        return "descriptorBindingUpdateUnusedWhilePending";
+    }
+    return "";
 }
 
 fn VkShaderHeapState resolve_shader_heap_state(RuntimeConfig* config) {
@@ -1582,7 +1587,7 @@ fn void? validate_shader_heap_support(
         device != null && state != null && support != null,
         "device, state and support must not be null"
     );
-    if (!support.indexing) {
+    if (support.missing_feature.len) {
         return report_contract_failure(
             state:               device,
             operation:           "create_device",
@@ -1724,16 +1729,18 @@ fn IndexingHeapLimits query_indexing_heap_limits(vk::PhysicalDevice physical_dev
     };
 }
 
-fn bool candidate_satisfies(
+<* What the device baseline needs and an adapter lacks, as a
+   DeviceSupport.unmet_requirement, or "". *>
+fn String unmet_device_baseline(
     vk::PhysicalDevice candidate,
     RuntimeConfig* config,
     ShaderHeapSupport* shader_heap,
 ) @private {
     vk::PhysicalDeviceProperties props;
     vk::get_physical_device_properties(candidate, &props);
-    if (props.api_version < API_VERSION_1_3) return false;
-    if (catch select_queue_families(candidate)) return false;
-    if (catch check_required_dynamic_state3_extension(candidate)) return false;
+    if (props.api_version < API_VERSION_1_3) return "Vulkan 1.3";
+    if (catch select_queue_families(candidate)) return "queue topology";
+    if (catch check_required_dynamic_state3_extension(candidate)) return DYNAMIC_STATE_3_EXTENSION.str_view();
 
     vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic_color_features =
         vk::physical_device_extended_dynamic_state3features_ext();
@@ -1743,16 +1750,15 @@ fn bool candidate_satisfies(
     vk::PhysicalDeviceVulkan11Features features11 = vk::physical_device_vulkan11features().set_next(&features12);
     vk::PhysicalDeviceFeatures2 features2 = vk::physical_device_features2().set_next(&features11);
     vk::get_physical_device_features2(candidate, &features2);
-    vk::PhysicalDeviceExtendedDynamicState3PropertiesEXT dynamic_properties =
-        query_dynamic_raster_properties(candidate);
-    if (catch check_required_features(
-        base:               &features2.features,
-        v11:                &features11,
-        v12:                &features12,
-        v13:                &features13,
-        dynamic_color:      &dynamic_color_features,
-        dynamic_properties: &dynamic_properties,
-    )) return false;
+    String missing = missing_required_feature(
+        base:          &features2.features,
+        v11:           &features11,
+        v12:           &features12,
+        v13:           &features13,
+        dynamic_color: &dynamic_color_features,
+    );
+    if (missing.len) return missing;
+    if (shader_heap.missing_feature.len) return shader_heap.missing_feature;
 
     uint resolved_tex = resolve_descriptor_capacity(
         config.texture_heap_capacity,
@@ -1763,13 +1769,12 @@ fn bool candidate_satisfies(
         gpu::DEFAULT_SAMPLER_HEAP_CAPACITY,
     );
 
-    return shader_heap != null
-        && shader_heap.indexing
-        && indexing_heap_fits_limits(
-            resolved_tex,
-            resolved_smp,
-            shader_heap.limits,
-        );
+    if (!indexing_heap_fits_limits(
+        resolved_tex,
+        resolved_smp,
+        shader_heap.limits,
+    )) return "descriptor heap capacity";
+    return "";
 }
 
 <* Enable requested feature groups and deduplicate queue families. *>
@@ -1987,7 +1992,9 @@ fn void? create_logical_device_with_queue_infos(
     if (sample_rate_shading) features2.features.sample_rate_shading = vk::TRUE;
     if (state.max_sampler_anisotropy > 0) features2.features.sampler_anisotropy = vk::TRUE;
     features2.features.multi_draw_indirect = vk::TRUE;
-    features2.features.shader_storage_image_read_without_format  = vk::TRUE;
+    if (state.storage_read_without_format) {
+        features2.features.shader_storage_image_read_without_format = vk::TRUE;
+    }
     features2.features.shader_storage_image_write_without_format = vk::TRUE;
     // c3sl declares the DynamicIndexing capability for each heap index that is not a constant
     // (VUID-StandaloneSpirv-SampledImageArrayDynamicIndexing-10128).
@@ -2129,6 +2136,7 @@ fn gpu::DeviceCaps build_caps(
         .line_polygon_mode          = inputs.line_polygon_mode,
         .clip_distance              = inputs.clip_distance,
         .sample_rate_shading        = inputs.sample_rate_shading,
+        .line_and_point_topology    = inputs.line_and_point_topology,
         .scalar_block_layout        = v12.scalar_block_layout != 0,
         .int64_buffer_atomics       = v12.shader_buffer_int64atomics != 0,
         .int64_shared_atomics       = v12.shader_shared_int64atomics != 0,

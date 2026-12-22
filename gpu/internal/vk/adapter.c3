@@ -8,7 +8,7 @@ import std::core::mem;
 const uint API_VERSION_1_2 @private = (1u << 22) | (2u << 12);
 
 struct ShaderHeapSupport {
-    bool               indexing;
+    String             missing_feature;
     IndexingHeapLimits limits;
 }
 
@@ -19,7 +19,7 @@ struct VkAdapterState {
     ShaderHeapSupport                  shader_heap;
     RayTracingCandidateSupport         ray_tracing;
     gpu::MeshShaderCaps                mesh_shaders;
-    bool                               device_baseline_supported;
+    String                             unmet_baseline;
     gpu::AdapterInfo                   info;
     gpu::AdapterDiagnostics            diagnostics;
 }
@@ -106,19 +106,6 @@ fn gpu::AdapterQueueInfo query_adapter_queues(vk::PhysicalDevice physical_device
     return info;
 }
 
-fn bool device_baseline_supported(
-    vk::PhysicalDevice physical_device,
-    RuntimeConfig* config,
-    ShaderHeapSupport* shader_heap,
-) {
-    if (config == null || shader_heap == null) return false;
-    return candidate_satisfies(
-        candidate:   physical_device,
-        config:      config,
-        shader_heap: shader_heap,
-    );
-}
-
 fn ShaderHeapSupport query_shader_heap_support(
     vk::PhysicalDevice physical_device,
 ) {
@@ -128,7 +115,7 @@ fn ShaderHeapSupport query_shader_heap_support(
         vk::physical_device_features2().set_next(&features12);
     vk::get_physical_device_features2(physical_device, &features2);
     return {
-        .indexing = heap_indexing_supported(
+        .missing_feature = missing_heap_feature(
             &features2.features,
             &features12,
         ),
@@ -146,9 +133,9 @@ fn void initialize_adapter(
     if (adapter.properties.api_version >= API_VERSION_1_3) {
         adapter.shader_heap = query_shader_heap_support(physical_device);
     } else {
-        adapter.shader_heap = {};
+        adapter.shader_heap = { .missing_feature = "Vulkan 1.3" };
     }
-    adapter.device_baseline_supported = device_baseline_supported(
+    adapter.unmet_baseline = unmet_device_baseline(
         physical_device,
         config,
         &adapter.shader_heap,
@@ -217,7 +204,8 @@ fn void initialize_adapter(
     };
 }
 
-fn bool vk_adapter_supports_device_baseline(
+<* What the device baseline needs and the adapter lacks, or "". *>
+fn String vk_adapter_unmet_baseline(
     VkRuntimeState* state,
     uint adapter_index,
 ) {
@@ -225,7 +213,7 @@ fn bool vk_adapter_supports_device_baseline(
         state != null && adapter_index < state.adapters.len,
         "adapter index must be inside the runtime adapter list"
     );
-    return state.adapters[adapter_index].device_baseline_supported;
+    return state.adapters[adapter_index].unmet_baseline;
 }
 
 fn bool vk_adapter_supports_ray_queries(

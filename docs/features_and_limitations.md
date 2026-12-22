@@ -54,13 +54,17 @@ limits an application must design around.
 Vulkan 1.3 with synchronization2, dynamic rendering, timeline semaphores,
 buffer device address, descriptor indexing, extended dynamic state, zero
 initialization of workgroup memory (`shaderZeroInitializeWorkgroupMemory`, which
-Vulkan 1.3 requires of every device), and the dynamic raster and color state
-used by `GraphicsState`. An adapter that
-lacks any of these fails `create_device` with `UNSUPPORTED_FEATURE`.
+Vulkan 1.3 requires of every device), 64-bit shader integers, and the dynamic
+raster and color state used by `GraphicsState`
+(`VK_EXT_extended_dynamic_state3`). An adapter that
+lacks any of these fails `create_device` with `UNSUPPORTED_FEATURE`, and
+`DeviceSupport.unmet_requirement` names what is missing.
 
 Optional capabilities are reported in `DeviceCaps`: asynchronous compute,
-indirect-count draws, generated work, line polygon mode, clip distance,
-sparse textures, anisotropy, timestamps, and workload limits. Ray queries and
+indirect-count draws, generated work, line and point topology, line polygon
+mode, clip distance, sparse textures, anisotropy, timestamps, and workload
+limits. Which storage formats a shader may read is reported per format by
+`get_texture_format_support`. Ray queries and
 ray-tracing pipelines are requested in `DeviceDesc` and also need a nonzero
 `RuntimeDesc.acceleration_structure_heap_capacity`. Mesh shaders are
 requested with `DeviceDesc.enable_mesh_shaders` and reported in

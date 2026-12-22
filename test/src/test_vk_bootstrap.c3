@@ -115,8 +115,8 @@ fn void device_create_destroy() @test {
     vk::PhysicalDeviceProperties2 props2 =
         vk::physical_device_properties2().set_next(&timeline_props);
     vk::get_physical_device_properties2(state.physical_device, &props2);
-    assert(dynamic_properties.dynamic_primitive_topology_unrestricted != 0,
-        "selected device supports unrestricted dynamic topology");
+    assert(caps.line_and_point_topology == (dynamic_properties.dynamic_primitive_topology_unrestricted != 0),
+        "line and point cap matches the selected physical device");
     uint resolve_modes = (uint)resolve_properties.supported_depth_resolve_modes;
     gpu::DepthResolveSupport reported_modes = caps.depth_resolve_modes;
     assert(reported_modes.sample_zero

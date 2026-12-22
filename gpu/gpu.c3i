@@ -508,6 +508,8 @@ struct DeviceCaps {
     // GraphicsPipelineDesc.min_sample_shading above 0, and shaders that read
     // SampleId or SamplePosition.
     bool sample_rate_shading;
+    // DynamicRasterState.topology may be LINES or POINTS.
+    bool line_and_point_topology;
     // ShaderDesc.needs_scalar_block_layout may be set.
     bool scalar_block_layout;
     // Shaders may use 64-bit integer atomic operations on buffer memory.
@@ -713,7 +715,8 @@ struct DeviceDesc {
 }
 
 <* Result of a read-only semantic support query. unmet_requirement is a
-   borrowed static label when supported is false. *>
+   borrowed static label when supported is false; for the device baseline it
+   is the name of the missing driver feature or extension. *>
 struct DeviceSupport {
     bool   supported;
     String unmet_requirement;
@@ -993,6 +996,7 @@ bitstruct TextureFormatFeatures : uint {
     bool transfer_src  : 4;
     bool transfer_dst  : 5;
     bool linear_filter : 6;
+    // Shaders of the descriptor heap, which names no formats, may read it.
     bool storage_read_without_format  : 7;
     bool storage_write_without_format : 8;
 }
@@ -1363,7 +1367,8 @@ struct ColorState {
 }
 
 <* Pass-bounded raster state; zero means triangles, no culling,
-   counter-clockwise front faces, and disabled depth bias. *>
+   counter-clockwise front faces, and disabled depth bias. LINES and POINTS
+   need DeviceCaps.line_and_point_topology. *>
 struct DynamicRasterState {
     PrimitiveTopology topology;
     CullMode          cull_mode;

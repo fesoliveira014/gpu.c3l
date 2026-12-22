@@ -276,7 +276,8 @@ fn AdapterDiagnostics get_adapter_diagnostics(Adapter* adapter) {
 
 <* Query semantic descriptor support without enabling device state.
    A requirement the adapter cannot meet is reported in the result, with
-   `unmet_requirement` as a borrowed static label. Ray queries and ray-tracing
+   `unmet_requirement` as a borrowed static label; for the device baseline it
+   names the missing driver feature or extension. Ray queries and ray-tracing
    pipelines need a nonzero `RuntimeDesc.acceleration_structure_heap_capacity`.
    @param adapter : "Borrowed adapter to evaluate."
    @param desc : "Borrowed requirements; null selects the zero-value defaults."
@@ -2593,7 +2594,8 @@ fn void? cmd_begin_render_pass(CommandList* commands, RenderPassDesc* desc) {
    graphics-capable, and all state values are valid.
    Always checked: token phase and safe lowering.
    `state.color.targets` must hold at most MAX_COLOR_ATTACHMENTS entries and
-   not be a null slice with nonzero length.
+   not be a null slice with nonzero length. LINES and POINTS return
+   `UNSUPPORTED_FEATURE` without `DeviceCaps.line_and_point_topology`.
    @param commands : "Live recording token."
    @param state : "Borrowed complete graphics state copied into the command stream."
    @return "Success, or a recoverable command, pipeline, or support fault."

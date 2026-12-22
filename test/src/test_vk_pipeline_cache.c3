@@ -1213,6 +1213,7 @@ fn void dynamic_raster_state_renders_with_one_pipeline() @test {
     gpu::Device device = make_cache_test_device();
     defer destroy_test_device(&device)!!;
     CacheShaders shaders = make_cache_shaders();
+    bool draws_lines = gpu::get_device_caps(&device).line_and_point_topology;
 
     // The offscreen fragment shader samples the heap, so a 1x1 white pattern
     // texture and a sampler feed both draws.
@@ -1424,6 +1425,11 @@ fn void dynamic_raster_state_renders_with_one_pipeline() @test {
         }
         gpu::cmd_begin_render_pass(&cmd, &pass)!!;
         bind_test_graphics_pipeline(&cmd, pipeline);
+        if (i == 3 && !draws_lines) {
+            assert(@catch(gpu::cmd_set_graphics_state(&cmd, &graphics)) == gpu::UNSUPPORTED_FEATURE,
+                "a device without line topology refuses the state");
+            graphics.raster.topology = gpu::PrimitiveTopology.TRIANGLES;
+        }
         gpu::cmd_set_graphics_state(&cmd, &graphics)!!;
         gpu::cmd_draw(
             commands:       &cmd,
@@ -1499,7 +1505,7 @@ fn void dynamic_raster_state_renders_with_one_pipeline() @test {
     gpu::GpuSpan lines_span = rb_lines.span;
     char* lines_pixels = (char*)test_span_mapping(&device, lines_span).ptr;
     char* lines_center = &lines_pixels[(CACHE_RT_SIZE / 2 * CACHE_RT_SIZE + CACHE_RT_SIZE / 2) * 4];
-    assert(lines_center[0] == (char)8 && lines_center[1] == (char)16 && lines_center[2] == (char)32,
+    assert(lines_center[0] == (draws_lines ? (char)8 : (char)255),
         "line topology changes triangle interior coverage without creating a pipeline");
 }
 

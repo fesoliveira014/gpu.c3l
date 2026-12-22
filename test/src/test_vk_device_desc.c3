@@ -54,6 +54,7 @@ struct DeviceFeatureChainCapture {
     bool ray_tracing_pipeline_extension;
     bool deferred_host_operations_extension;
     bool ray_tracing_maintenance1_extension;
+    bool storage_read_without_format;
 }
 
 fn void capture_baseline_support_diagnostic(
@@ -127,6 +128,8 @@ fn vk::Result capture_device_feature_chain(
             capture.dynamic_indexing_enabled =
                 features2.features.shader_sampled_image_array_dynamic_indexing == vk::TRUE
                 && features2.features.shader_storage_image_array_dynamic_indexing == vk::TRUE;
+            capture.storage_read_without_format =
+                features2.features.shader_storage_image_read_without_format == vk::TRUE;
             capture.sparse_binding =
                 features2.features.sparse_binding == vk::TRUE;
             capture.sparse_image_2d =
@@ -447,7 +450,8 @@ fn void shader_heap_support_reports_exact_failure() @test {
         .debug_user_data = &capture,
     };
     gpu::internal::vk::ShaderHeapSupport support = {
-        .limits = permissive_indexing_heap_limits(),
+        .missing_feature = "runtimeDescriptorArray",
+        .limits          = permissive_indexing_heap_limits(),
     };
     assert(@catch(gpu::internal::vk::validate_shader_heap_support(
         &device,
@@ -502,7 +506,7 @@ fn void shader_heap_support_reports_exact_failure() @test {
             "combined descriptor capacity must fit the all-pools update-after-bind descriptor limit",
     };
 
-    support.indexing = true;
+    support.missing_feature = "";
     foreach (&diagnostic_case : cases) {
         capture = {
             .expected_field     = diagnostic_case.expected_field,
@@ -623,8 +627,7 @@ fn void public_creation_reports_cached_baseline_capacity_failure() @test {
         gpu::internal::vk::ShaderHeapSupport saved_support =
             adapter_state.shader_heap;
         adapter_state.shader_heap = {
-            .indexing = true,
-            .limits   = permissive_indexing_heap_limits(),
+            .limits = permissive_indexing_heap_limits(),
         };
         adapter_state.shader_heap.limits.max_sampled_images = 6;
 
@@ -663,8 +666,7 @@ fn void cached_baseline_failure_precedes_native_device_creation() @test {
         gpu::internal::vk::ShaderHeapSupport saved_support =
             adapter_state.shader_heap;
         adapter_state.shader_heap = {
-            .indexing = true,
-            .limits   = permissive_indexing_heap_limits(),
+            .limits = permissive_indexing_heap_limits(),
         };
         adapter_state.shader_heap.limits.max_sampled_images = 6;
 
@@ -743,6 +745,15 @@ fn void device_creation_enables_required_native_features() @test {
             "device creation chains core base features");
         assert(capture.dynamic_indexing_enabled,
             "device creation enables dynamic indexing of sampled and storage images");
+        vk::PhysicalDeviceFeatures features;
+        vk::get_physical_device_features(
+            ((gpu::internal::vk::VkRuntimeState*)gpu::internal::resolve_runtime(&runtime).state)
+                .adapters[adapter.adapter_index].physical_device,
+            &features,
+        );
+        assert(capture.storage_read_without_format
+                == (features.shader_storage_image_read_without_format != 0),
+            "device creation enables reads of every storage format only where the device has them");
         assert(!capture.sparse_binding
                 && !capture.sparse_image_2d
                 && !capture.sparse_image_3d

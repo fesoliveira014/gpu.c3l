@@ -255,7 +255,7 @@ gpu::Device last_created_device @private;
 uint allocator_destroy_attempts @private;
 uint swapchain_destroy_attempts @private;
 uint context_wait_calls @private;
-bool configured_device_baseline_support @private = true;
+String configured_unmet_baseline @private;
 bool configured_ray_query_support @private = true;
 bool configured_ray_tracing_pipeline_support @private = true;
 bool configured_ray_tracing_queue_support @private = true;
@@ -782,7 +782,7 @@ fn gpu::AdapterInfo vk_get_adapter_info(VkRuntimeState* state, uint index) {
     };
 }
 
-fn bool vk_adapter_supports_device_baseline(
+fn String vk_adapter_unmet_baseline(
     VkRuntimeState* state,
     uint adapter_index,
 ) {
@@ -790,9 +790,9 @@ fn bool vk_adapter_supports_device_baseline(
         state != null && adapter_index < state.adapter_count,
         "adapter index must be inside the runtime adapter list"
     );
-    return configured_device_baseline_support
-        && !(adapter_index < configured_adapter_unsupported.len
-            && configured_adapter_unsupported[adapter_index]);
+    if (adapter_index < configured_adapter_unsupported.len
+        && configured_adapter_unsupported[adapter_index]) return "Vulkan 1.3";
+    return configured_unmet_baseline;
 }
 
 fn bool vk_adapter_supports_ray_queries(
@@ -992,7 +992,7 @@ fn void stub_set_adapter_count(uint count) {
     configured_adapter_count = count;
     configured_adapter_class_overrides = {};
     configured_adapter_unsupported = {};
-    configured_device_baseline_support = true;
+    configured_unmet_baseline = "";
     configured_ray_query_support = true;
     configured_ray_tracing_pipeline_support = true;
     configured_ray_tracing_queue_support = true;
@@ -1041,7 +1041,7 @@ fn uint stub_swapchain_destroy_attempt_count() => swapchain_destroy_attempts;
 fn uint stub_context_wait_count() => context_wait_calls;
 
 fn void stub_set_device_baseline_support(bool supported) {
-    configured_device_baseline_support = supported;
+    configured_unmet_baseline = supported ? "" : "shaderInt64";
 }
 
 fn void stub_set_ray_query_support(bool supported) {
@@ -1766,7 +1766,7 @@ fn void? validate_device_baseline_support(
 ) {
     if (runtime_state == null) abort("gpu: corrupt Adapter");
     if (adapter_index >= runtime_state.adapter_count) abort("gpu: corrupt Adapter");
-    if (!configured_device_baseline_support) return gpu::UNSUPPORTED_FEATURE~;
+    if (configured_unmet_baseline.len) return gpu::UNSUPPORTED_FEATURE~;
 }
 
 fn gpu::Device? create_vk_device(

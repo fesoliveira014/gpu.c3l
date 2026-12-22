@@ -875,6 +875,13 @@ fn void mesh_state_replays_topology_on_graphics_bind() @test {
     vk::CommandRecord* record = vk::resolve_command(&commands);
     record.logical_pipeline.kind = vk::PipelineKind.MESH;
     gpu::GraphicsState state = gpu::render_geometry_state(VAL_RT, VAL_RT);
+    foreach (topology : (gpu::PrimitiveTopology[]){ LINES, POINTS }) {
+        state.raster.topology = topology;
+        record.device_state.line_and_point_topology = false;
+        assert(@catch(gpu::cmd_set_graphics_state(&commands, &state)) == gpu::UNSUPPORTED_FEATURE
+            && !record.graphics_state_initialized, "%s needs its capability", topology);
+    }
+    record.device_state.line_and_point_topology = true;
     state.raster.topology = gpu::PrimitiveTopology.LINES;
     gpu::cmd_set_graphics_state(&commands, &state)!!;
     assert(record.graphics_state_initialized && !record.raster_topology_emitted);
