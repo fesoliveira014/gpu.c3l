@@ -929,6 +929,8 @@ enum Format : int {
     D24_UNORM_S8_UINT,
     D32_FLOAT_S8_UINT,
     S8_UINT,
+    // 10 bits per color channel, red in the lowest, and 2 bits of alpha.
+    RGB10A2_UNORM,
 }
 
 <* Aspect of a depth-stencil texture selected by a sampled view or a copy.
@@ -2012,6 +2014,11 @@ const ulong MAX_DEVICE_RESOURCE_OWNER =
 
 const uint MAX_SWAPCHAINS = 8;
 
+const uint MAX_PREFERRED_SURFACE_FORMATS = 4;
+
+// Room for every pair get_surface_formats can report.
+const uint MAX_SURFACE_FORMATS = 18;
+
 const SwapchainReadiness SWAPCHAIN_READINESS_INVALID = {};
 
 <* Pacing of presentation; unsupported requested modes fall back to FIFO. *>
@@ -2031,6 +2038,41 @@ bitstruct PresentModeSupport : uint {
     bool mailbox;
 }
 
+<* How the display reads the pixels of a swapchain image. *>
+enum ColorSpace : int {
+    // sRGB primaries and transfer function; always available.
+    SRGB_NONLINEAR,
+    // BT.2020 primaries, SMPTE ST 2084 (PQ) signal.
+    HDR10_ST2084,
+    // BT.709 primaries, linear; 1.0 is 80 cd/m2 and values above 1.0 are brighter.
+    EXTENDED_SRGB_LINEAR,
+}
+
+<* A texel format together with the color space it presents in. *>
+struct SurfaceFormat {
+    Format     format;
+    ColorSpace color_space;
+}
+
+<* Chromaticity coordinates of a color (CIE 1931 x and y). *>
+struct Chromaticity {
+    float x;
+    float y;
+}
+
+<* What the content of an HDR swapchain was made for (SMPTE ST 2086 and
+   CTA-861.3). Luminances are in cd/m2; zero light levels mean unknown. *>
+struct HdrMetadata {
+    Chromaticity red;
+    Chromaticity green;
+    Chromaticity blue;
+    Chromaticity white;
+    float        max_luminance;
+    float        min_luminance;
+    float        max_content_light_level;
+    float        max_frame_average_light_level;
+}
+
 <* Creation parameters for create_swapchain. *>
 struct SwapchainDesc {
     uint        width;
@@ -2042,6 +2084,9 @@ struct SwapchainDesc {
     // Selects sRGB over UNORM encoding for the swapchain format.
     bool        srgb;
     ZString     debug_name;
+    // Tried in order before preferred_format, on creation and on every resize;
+    // the first pair the surface offers is used. Empty presents in SRGB_NONLINEAR.
+    SurfaceFormat[] preferred_surface_formats;
 }
 
 <* Actual swapchain configuration selected by the backend. Dormant snapshots
@@ -2053,6 +2098,7 @@ struct SwapchainInfo {
     uint         height;
     uint         image_count;
     PresentMode  present_mode;
+    ColorSpace   color_space;
     // Usage of every swapchain image: color_attach always, transfer_src when
     // the surface granted it.
     TextureUsage usage;

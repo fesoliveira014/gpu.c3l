@@ -52,6 +52,11 @@ ulong captured_acquire_timeout;
 vk::Result captured_acquire_result;
 vk::Semaphore captured_acquire_semaphore;
 vk::Image borrowed_view_backing_image;
+bool borrowed_view_offers_hdr;
+vk::SwapchainCreateInfoKHR borrowed_view_create_info;
+uint borrowed_view_metadata_calls;
+vk::SwapchainKHR borrowed_view_metadata_swapchain;
+vk::HdrMetadataEXT borrowed_view_metadata;
 uint borrowed_view_swapchain_creates;
 uint borrowed_view_swapchain_destroys;
 uint borrowed_view_acquires;
@@ -258,14 +263,31 @@ fn vk::Result borrowed_view_surface_formats(
 ) {
     (void)physical_device;
     (void)surface;
-    *count = 1;
+    *count = borrowed_view_offers_hdr ? 2 : 1;
     if (formats != null) {
         formats[0] = {
             .format      = vk::Format.B8G8R8A8_UNORM,
             .color_space = vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR,
         };
+        if (borrowed_view_offers_hdr) formats[1] = {
+            .format      = vk::Format.A2B10G10R10_UNORM_PACK32,
+            .color_space = vk::ColorSpaceKHR.HDR10_ST2084_EXT,
+        };
     }
     return vk::Result.SUCCESS;
+}
+
+fn void borrowed_view_set_hdr_metadata(
+    vk::Device device,
+    uint count,
+    vk::SwapchainKHR* swapchains,
+    vk::HdrMetadataEXT* metadata,
+) {
+    (void)device;
+    assert(count == 1, "metadata goes to one swapchain");
+    borrowed_view_metadata_calls++;
+    borrowed_view_metadata_swapchain = swapchains[0];
+    borrowed_view_metadata = metadata[0];
 }
 
 fn vk::Result borrowed_view_present_modes(
@@ -288,8 +310,8 @@ fn vk::Result borrowed_view_create_swapchain(
     vk::SwapchainKHR* swapchain,
 ) {
     (void)device;
-    (void)create_info;
     (void)allocator;
+    borrowed_view_create_info = *create_info;
     borrowed_view_swapchain_creates++;
     *swapchain = (vk::SwapchainKHR)(uptr)borrowed_view_swapchain_creates;
     return vk::Result.SUCCESS;
@@ -478,6 +500,38 @@ fn void surface_format_selection() @test {
     };
     fault none = @catch(gpu::internal::vk::select_surface_format(alien[..], gpu::Format.UNDEFINED, srgb: false));
     assert(none == gpu::UNSUPPORTED_FEATURE, "no swapchain-usable format faults UNSUPPORTED_FEATURE");
+
+    vk::SurfaceFormatKHR[4] hdr_display = {
+        { .format = vk::Format.B8G8R8A8_UNORM, .color_space = vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR },
+        { .format = vk::Format.A2B10G10R10_UNORM_PACK32, .color_space = vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR },
+        { .format = vk::Format.R16G16B16A16_SFLOAT, .color_space = vk::ColorSpaceKHR.EXTENDED_SRGB_LINEAR_EXT },
+        { .format = vk::Format.B8G8R8A8_UNORM, .color_space = vk::ColorSpaceKHR.DISPLAY_P3_NONLINEAR_EXT },
+    };
+    gpu::SurfaceFormat hdr10 = { .format = gpu::Format.RGB10A2_UNORM, .color_space = gpu::ColorSpace.HDR10_ST2084 };
+    gpu::SurfaceFormat scrgb = { .format = gpu::Format.RGBA16_FLOAT, .color_space = gpu::ColorSpace.EXTENDED_SRGB_LINEAR };
+    gpu::SurfaceFormat[2] wanted = { hdr10, scrgb };
+    gpu::SurfaceFormat pair = gpu::internal::vk::select_surface_pair(
+        available: hdr_display[..],
+        preferred: wanted[..],
+        format:    gpu::Format.BGRA8_UNORM,
+        srgb:      false,
+    )!!;
+    assert(pair.format == scrgb.format && pair.color_space == scrgb.color_space,
+        "the first pair on offer wins; a known format in another color space is no match");
+    pair = gpu::internal::vk::select_surface_pair(
+        available: bgra_only[..],
+        preferred: wanted[..],
+        format:    gpu::Format.BGRA8_UNORM,
+        srgb:      false,
+    )!!;
+    assert(pair.format == gpu::Format.BGRA8_UNORM && pair.color_space == gpu::ColorSpace.SRGB_NONLINEAR,
+        "a surface without the wanted pairs presents in sRGB");
+    gpu::SurfaceFormat[gpu::MAX_SURFACE_FORMATS] storage;
+    gpu::SurfaceFormat[] listed = gpu::internal::vk::collect_surface_formats(hdr_display[..], storage[..]);
+    assert(listed.len == 3 && listed[2].color_space == gpu::ColorSpace.EXTENDED_SRGB_LINEAR,
+        "the list leaves out color spaces the API has no name for");
+    assert(gpu::internal::vk::collect_surface_formats(hdr_display[..], storage[:1]).len == 1,
+        "small storage drops the rest");
 }
 
 fn void present_mode_selection() @test {
@@ -1376,23 +1430,13 @@ fn void consume_simulated_present(
     gpu::internal::vk::commit_present_result(fixture.live_slot, acquired, vk::Result.SUCCESS);
 }
 
-<* Install a one-image swapchain over an application image through injected
-   WSI ops; `restore_borrowed_swapchain` undoes it. *>
-fn void install_borrowed_swapchain(
-    gpu::internal::vk::VkDeviceState* state,
-    BorrowedSwapchainFixture* fixture,
-) {
-
-    fixture.state = state;
-    fixture.original_surface_dispatch = state.instance_dispatch.surface;
-    fixture.original_presentation_dispatch = state.device_dispatch.presentation;
-    fixture.original_swapchains = state.presentation.swapchains;
-
+<* An application image a simulated swapchain hands out as its own. *>
+fn vma::ImageAllocation create_borrowed_backing(gpu::internal::vk::VkDeviceState* state, gpu::Format format) {
     gpu::TextureDesc backing_desc = {
         .access    = { .graphics },
         .width     = 4,
         .height    = 4,
-        .format    = gpu::Format.BGRA8_UNORM,
+        .format    = format,
         .usage     = { .color_attach },
     };
     uint[1] queue_families = { state.graphics_family };
@@ -1403,11 +1447,29 @@ fn void install_borrowed_swapchain(
     vma::AllocationCreateInfo allocation_info = {
         .usage = vma::MemoryUsage.AUTO_PREFER_DEVICE,
     };
-    fixture.backing = state.allocator.try_create_image(
+    return state.allocator.try_create_image(
         &image_info,
         &allocation_info,
     )!!;
+}
+
+<* Install a one-image swapchain over an application image through injected
+   WSI ops; `restore_borrowed_swapchain` undoes it. *>
+fn void install_borrowed_swapchain(
+    gpu::internal::vk::VkDeviceState* state,
+    BorrowedSwapchainFixture* fixture,
+    gpu::SurfaceFormat preferred = {},
+) {
+
+    fixture.state = state;
+    fixture.original_surface_dispatch = state.instance_dispatch.surface;
+    fixture.original_presentation_dispatch = state.device_dispatch.presentation;
+    fixture.original_swapchains = state.presentation.swapchains;
+
+    fixture.backing = create_borrowed_backing(state, gpu::Format.BGRA8_UNORM);
     borrowed_view_backing_image = fixture.backing.image;
+    borrowed_view_offers_hdr = false;
+    borrowed_view_metadata_calls = 0;
     borrowed_view_swapchain_creates = 0;
     borrowed_view_swapchain_destroys = 0;
     borrowed_view_acquires = 0;
@@ -1423,6 +1485,7 @@ fn void install_borrowed_swapchain(
         .destroy_swapchain    = &borrowed_view_destroy_swapchain,
         .get_swapchain_images = &borrowed_view_get_swapchain_images,
         .acquire_next_image   = &borrowed_view_acquire,
+        .set_hdr_metadata     = &borrowed_view_set_hdr_metadata,
     };
 
     state.presentation.swapchains = {
@@ -1442,6 +1505,10 @@ fn void install_borrowed_swapchain(
             .image_count      = 1,
         },
     };
+    if (preferred.format != gpu::Format.UNDEFINED) {
+        slot.preferred_formats[0] = preferred;
+        slot.preferred_format_count = 1;
+    }
     slot.acquire_semaphores = mem::new_array(
         vk::Semaphore,
         gpu::internal::vk::SWAPCHAIN_ACQUIRE_SLOT_COUNT,
@@ -1603,6 +1670,86 @@ fn void borrowed_swapchain_view_lifecycle_reaches_resize_invalidation() @test {
         "destroy invalidates the rebuilt swapchain handle");
     assert(borrowed_view_swapchain_destroys == 2,
         "each fake native swapchain is destroyed exactly once");
+}
+
+<* The user switches the display's HDR mode on, then off, under a swapchain that
+   asked for HDR10. *>
+fn void resize_follows_the_color_space_of_the_surface() @test {
+    uint validation_errors;
+    defer assert(validation_errors == 0, "simulated WSI must issue valid native commands");
+    gpu::RuntimeDesc runtime_desc = {
+        .enable_vulkan_validation = true,
+        .application_name = "resize_follows_the_color_space_of_the_surface",
+        .debug_callback   = &report_simulated_swapchain_validation,
+        .debug_user_data  = &validation_errors,
+    };
+    gpu::Device device = create_test_device(&runtime_desc)!!;
+    defer destroy_test_device(&device)!!;
+    gpu::internal::vk::VkDeviceState* state =
+        gpu::internal::device_slots[device.index].data.state;
+    BorrowedSwapchainFixture fixture;
+    install_borrowed_swapchain(
+        state:     state,
+        fixture:   &fixture,
+        preferred: { .format = gpu::Format.RGB10A2_UNORM, .color_space = gpu::ColorSpace.HDR10_ST2084 },
+    );
+    defer restore_borrowed_swapchain(&fixture);
+    vma::ImageAllocation hdr_backing = create_borrowed_backing(state, gpu::Format.RGB10A2_UNORM);
+    defer state.allocator.destroy_image(hdr_backing.image, hdr_backing.allocation);
+    gpu::SwapchainHandle swapchain = fixture.swapchain;
+    assert(borrowed_view_create_info.image_color_space == vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR,
+        "an SDR display gets the default color space");
+    assert(gpu::get_swapchain_info(&device, swapchain).color_space == gpu::ColorSpace.SRGB_NONLINEAR);
+
+    gpu::HdrMetadata metadata = {
+        .red                     = { 0.708f, 0.292f },
+        .green                   = { 0.170f, 0.797f },
+        .blue                    = { 0.131f, 0.046f },
+        .white                   = { 0.3127f, 0.3290f },
+        .max_luminance           = 1000.0f,
+        .max_content_light_level = 800.0f,
+    };
+    gpu::set_hdr_metadata(&device, swapchain, &metadata)!!;
+    assert(borrowed_view_metadata_calls == 0, "metadata waits for an HDR color space");
+
+    borrowed_view_offers_hdr = true;
+    borrowed_view_backing_image = hdr_backing.image;
+    gpu::SurfaceFormat[gpu::MAX_SURFACE_FORMATS] storage;
+    assert(gpu::get_surface_formats(&device, swapchain, storage[..])!!.len == 2,
+        "the query reads the surface, not the swapchain");
+    gpu::resize_swapchain(
+        device:    &device,
+        swapchain: swapchain,
+        width:     4,
+        height:    4,
+    )!!;
+    gpu::SwapchainInfo info = gpu::get_swapchain_info(&device, swapchain);
+    assert(info.format == gpu::Format.RGB10A2_UNORM && info.color_space == gpu::ColorSpace.HDR10_ST2084,
+        "the rebuilt swapchain presents HDR10");
+    assert(borrowed_view_create_info.image_format == vk::Format.A2B10G10R10_UNORM_PACK32
+        && borrowed_view_create_info.image_color_space == vk::ColorSpaceKHR.HDR10_ST2084_EXT);
+    assert(borrowed_view_metadata_calls == 1 && borrowed_view_metadata_swapchain == fixture.live_slot.swapchain,
+        "the rebuilt native swapchain gets the kept metadata");
+    assert(borrowed_view_metadata.max_luminance == 1000.0f && borrowed_view_metadata.display_primary_green.y == 0.797f
+        && borrowed_view_metadata.max_content_light_level == 800.0f && borrowed_view_metadata.white_point.x == 0.3127f);
+    metadata.max_luminance = 600.0f;
+    gpu::set_hdr_metadata(&device, swapchain, &metadata)!!;
+    assert(borrowed_view_metadata_calls == 2 && borrowed_view_metadata.max_luminance == 600.0f,
+        "new metadata reaches a live HDR swapchain at once");
+
+    borrowed_view_offers_hdr = false;
+    borrowed_view_backing_image = fixture.backing.image;
+    gpu::resize_swapchain(
+        device:    &device,
+        swapchain: swapchain,
+        width:     4,
+        height:    4,
+    )!!;
+    info = gpu::get_swapchain_info(&device, swapchain);
+    assert(info.format == gpu::Format.BGRA8_UNORM && info.color_space == gpu::ColorSpace.SRGB_NONLINEAR,
+        "the swapchain falls back when the display leaves HDR");
+    assert(borrowed_view_metadata_calls == 2, "an SDR swapchain gets no metadata");
+    gpu::internal::vk::vk_destroy_swapchain(state, swapchain)!!;
 }
 
 fn void present_fences_retire_without_waiting() @test {

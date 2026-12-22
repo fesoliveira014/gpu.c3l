@@ -39,6 +39,7 @@ struct VkInstanceDispatchPlan {
 struct VkDeviceDispatchPlan {
     bool debug;
     bool presentation;
+    bool hdr_metadata;
     bool generated_work;
     bool acceleration_structures;
     bool acceleration_structure_indirect_build;
@@ -80,6 +81,8 @@ struct VkDevicePresentationDispatch {
     vk::PFN_vkGetSwapchainImagesKHR get_swapchain_images;
     vk::PFN_vkAcquireNextImageKHR   acquire_next_image;
     vk::PFN_vkQueuePresentKHR       queue_present;
+    // Null without VK_EXT_hdr_metadata.
+    vk::PFN_vkSetHdrMetadataEXT     set_hdr_metadata;
 }
 
 struct VkGeneratedWorkDispatch {
@@ -237,6 +240,12 @@ fn VkDeviceDispatch load_vk_device_dispatch(
                 "vkQueuePresentKHR",
             ),
         };
+    }
+    if (plan.presentation && plan.hdr_metadata) {
+        dispatch.presentation.set_hdr_metadata = (vk::PFN_vkSetHdrMetadataEXT)loader(
+            device,
+            "vkSetHdrMetadataEXT",
+        );
     }
     if (plan.generated_work) {
         dispatch.generated_work = {

@@ -54,7 +54,12 @@ struct SwapchainSlot {
     bool[MAX_SWAPCHAIN_IMAGES]                      present_fence_pending;
     vk::Semaphore[]          acquire_semaphores;
     gpu::CompletionPoint[]   acquire_retirements;
+    // Its preferred_surface_formats slice was the caller's; the copy below is used.
     gpu::SwapchainDesc       requested;
+    gpu::SurfaceFormat[gpu::MAX_PREFERRED_SURFACE_FORMATS] preferred_formats;
+    uint                     preferred_format_count;
+    gpu::HdrMetadata         hdr_metadata;
+    bool                     has_hdr_metadata;
     gpu::SwapchainInfo       info;
     bool                     acquire_pending;
     bool                     readiness_consumed;
@@ -170,6 +175,30 @@ fn gpu::Format? select_surface_format(vk::SurfaceFormatKHR[] available, gpu::For
         }
     }
     return gpu::UNSUPPORTED_FEATURE~;
+}
+
+<* Whether the surface offers `wanted`. Pure. *>
+fn bool surface_offers(vk::SurfaceFormatKHR[] available, gpu::SurfaceFormat wanted) {
+    vk::Format format = format_to_vk(wanted.format);
+    vk::ColorSpaceKHR color_space = color_space_to_vk(wanted.color_space);
+    foreach (surface_format : available) {
+        if (surface_format.format == format && surface_format.color_space == color_space) return true;
+    }
+    return false;
+}
+
+<* The first of `preferred` the surface offers, else what select_surface_format
+   picks from the SRGB_NONLINEAR formats. Pure. *>
+fn gpu::SurfaceFormat? select_surface_pair(
+    vk::SurfaceFormatKHR[] available,
+    gpu::SurfaceFormat[] preferred,
+    gpu::Format format,
+    bool srgb,
+) {
+    foreach (candidate : preferred) {
+        if (surface_offers(available, candidate)) return candidate;
+    }
+    return { .format = select_surface_format(available, format, srgb)! };
 }
 
 <* FIFO is spec-guaranteed; anything else falls back to it. Pure. *>
@@ -582,9 +611,11 @@ fn gpu::SwapchainInfo make_swapchain_info(
     uint image_count,
     vk::PresentModeKHR present_mode,
     gpu::TextureUsage usage,
+    gpu::ColorSpace color_space = SRGB_NONLINEAR,
 ) {
     return {
         .format       = format,
+        .color_space  = color_space,
         .width        = extent.width,
         .height       = extent.height,
         .image_count  = image_count,
@@ -757,19 +788,20 @@ fn void? build_swapchain(
             ),
         )!;
 
-        gpu::Format? selected_format = select_surface_format(
-            available: formats,
-            preferred: slot.requested.preferred_format,
+        gpu::SurfaceFormat? selected = select_surface_pair(
+            available: formats[:format_count],
+            preferred: slot.preferred_formats[:slot.preferred_format_count],
+            format:    slot.requested.preferred_format,
             srgb:      slot.requested.srgb,
         );
-        if (catch format_fault = selected_format) {
+        if (catch format_fault = selected) {
             return report_wsi_backend_failure(
                 context:      context,
                 public_fault: format_fault,
                 backend_text: "surface exposes no compatible swapchain format",
             )~;
         }
-        gpu::Format format = selected_format;
+        gpu::Format format = selected.format;
         vk::PresentModeKHR present_mode = select_present_mode(modes, slot.requested.present_mode);
         uint image_count = clamp_image_count(slot.requested.image_count, caps.min_image_count, caps.max_image_count);
 
@@ -787,7 +819,7 @@ fn void? build_swapchain(
             .surface                  = slot.surface,
             .min_image_count          = image_count,
             .image_format             = format_to_vk(format),
-            .image_color_space        = vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR,
+            .image_color_space        = color_space_to_vk(selected.color_space),
             .image_extent             = extent,
             .image_array_layers       = 1,
             .image_usage              = (vk::ImageUsageFlags)usage,
@@ -955,9 +987,25 @@ fn void? build_swapchain(
                 image_count:  slot.image_count,
                 present_mode: present_mode,
                 usage:        image_usage,
+                color_space:  selected.color_space,
             ),
         );
+        apply_hdr_metadata(state, slot);
     };
+}
+
+<* Give an HDR swapchain the metadata the slot keeps, if any. *>
+fn void apply_hdr_metadata(VkDeviceState* state, SwapchainSlot* slot) @private {
+    vk::PFN_vkSetHdrMetadataEXT set_hdr_metadata = state.device_dispatch.presentation.set_hdr_metadata;
+    if (!slot.has_hdr_metadata || set_hdr_metadata == null) return;
+    if (slot.info.dormant || slot.info.color_space == gpu::ColorSpace.SRGB_NONLINEAR) return;
+    vk::HdrMetadataEXT metadata = hdr_metadata_to_vk(&slot.hdr_metadata);
+    set_hdr_metadata(
+        state.device,
+        1,
+        &slot.swapchain,
+        &metadata,
+    );
 }
 
 <* Release the wrapped image slots, views, semaphores, and fences created by
@@ -1105,6 +1153,11 @@ fn gpu::SwapchainHandle? vk_create_swapchain(
     }
 
     SwapchainSlot slot = { .requested = *desc };
+    slot.requested.preferred_surface_formats = {};
+    foreach (candidate : desc.preferred_surface_formats) {
+        if (slot.preferred_format_count == slot.preferred_formats.len) break;
+        slot.preferred_formats[slot.preferred_format_count++] = candidate;
+    }
     defer catch destroy_swapchain_slot(state, &slot);
     gpu::internal::surface_retain_swapchain(surface)!;
     slot.surface_owner = *surface;
@@ -1588,4 +1641,76 @@ fn gpu::PresentModeSupport? vk_get_present_mode_support(
         }
     };
     return support;
+}
+
+<* Collect the pairs of `available` that public types can name. Pure. *>
+fn gpu::SurfaceFormat[] collect_surface_formats(vk::SurfaceFormatKHR[] available, gpu::SurfaceFormat[] storage) {
+    gpu::Format[*] formats = {
+        gpu::Format.BGRA8_UNORM,
+        gpu::Format.BGRA8_SRGB,
+        gpu::Format.RGBA8_UNORM,
+        gpu::Format.RGBA8_SRGB,
+        gpu::Format.RGB10A2_UNORM,
+        gpu::Format.RGBA16_FLOAT,
+    };
+    $assert formats.len * gpu::ColorSpace::values.len == gpu::MAX_SURFACE_FORMATS;
+    usz count = 0;
+    foreach (color_space : gpu::ColorSpace::values) {
+        foreach (format : formats) {
+            if (count == storage.len) return storage;
+            gpu::SurfaceFormat pair = { .format = format, .color_space = color_space };
+            if (surface_offers(available, pair)) storage[count++] = pair;
+        }
+    }
+    return storage[:count];
+}
+
+fn gpu::SurfaceFormat[]? vk_get_surface_formats(
+    VkDeviceState* state,
+    gpu::SwapchainHandle handle,
+    gpu::SurfaceFormat[] storage,
+) {
+    WsiDiagnosticContext context = { .state = state, .operation = "get_surface_formats" };
+    SwapchainSlot* slot = resolve_swapchain_for_operation(&context, handle);
+
+    uint format_count = 0;
+    check_wsi_backend_result(
+        context: &context,
+        kind:    WsiResultKind.SURFACE,
+        result:  state.instance_dispatch.surface.get_surface_formats(
+            state.physical_device,
+            slot.surface,
+            &format_count,
+            null,
+        ),
+    )!;
+    if (format_count == 0) return storage[:0];
+
+    @pool() {
+        vk::SurfaceFormatKHR[] formats = mem::talloc_array(vk::SurfaceFormatKHR, (sz)format_count);
+        check_wsi_backend_result(
+            context: &context,
+            kind:    WsiResultKind.SURFACE_ENUMERATION,
+            result:  state.instance_dispatch.surface.get_surface_formats(
+                state.physical_device,
+                slot.surface,
+                &format_count,
+                formats.ptr,
+            ),
+        )!;
+        return collect_surface_formats(formats[:format_count], storage);
+    };
+}
+
+fn void? vk_set_hdr_metadata(
+    VkDeviceState* state,
+    gpu::SwapchainHandle handle,
+    gpu::HdrMetadata* metadata,
+) {
+    WsiDiagnosticContext context = { .state = state, .operation = "set_hdr_metadata" };
+    SwapchainSlot* slot = resolve_swapchain_for_operation(&context, handle);
+    if (state.device_dispatch.presentation.set_hdr_metadata == null) return gpu::UNSUPPORTED_FEATURE~;
+    slot.hdr_metadata = *metadata;
+    slot.has_hdr_metadata = true;
+    apply_hdr_metadata(state, slot);
 }

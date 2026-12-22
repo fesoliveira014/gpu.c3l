@@ -77,6 +77,48 @@ copy or readback source. A dormant swapchain (zero-sized window) has
 `PresentMode`: `FIFO` (vsync, always available), `IMMEDIATE` (no vsync),
 `MAILBOX` (low-latency vsync).
 
+### HDR and color spaces
+
+A swapchain presents in `SRGB_NONLINEAR` unless it is asked for more.
+`preferred_surface_formats` lists pairs of format and `ColorSpace`, the best
+first, at most `MAX_PREFERRED_SURFACE_FORMATS`. The first pair the surface
+offers is used; without one, `preferred_format` and `srgb` decide as before.
+
+```c3
+gpu::SurfaceFormat[2] hdr = {
+    { .format = gpu::Format.RGB10A2_UNORM, .color_space = gpu::ColorSpace.HDR10_ST2084 },
+    { .format = gpu::Format.RGBA16_FLOAT, .color_space = gpu::ColorSpace.EXTENDED_SRGB_LINEAR },
+};
+desc.preferred_surface_formats = hdr[..];
+gpu::SwapchainHandle swapchain = gpu::create_swapchain(&device, &surface, &desc)!;
+gpu::SwapchainInfo info = gpu::get_swapchain_info(&device, swapchain);
+bool shows_hdr = info.color_space != gpu::ColorSpace.SRGB_NONLINEAR;
+```
+
+`info.color_space` says how the display reads the pixels, and the application
+writes them that way; the library converts nothing.
+
+| `ColorSpace` | Pixels |
+|---|---|
+| `SRGB_NONLINEAR` | sRGB primaries and transfer function |
+| `HDR10_ST2084` | BT.2020 primaries, SMPTE ST 2084 (PQ) signal, 1.0 is 10,000 cd/m2 |
+| `EXTENDED_SRGB_LINEAR` | BT.709 primaries, linear, 1.0 is 80 cd/m2, brighter above |
+
+What a surface offers changes when the window moves to another display or the
+user switches the display's HDR mode. `resize_swapchain` chooses again from
+the same list, so a rebuild at the same size follows the change. Read
+`get_swapchain_info` afterwards: format and color space may differ.
+
+`get_surface_formats` lists the pairs the surface offers now, into storage of
+the caller (`MAX_SURFACE_FORMATS` entries always suffice). Some drivers list
+HDR color spaces while HDR is off for the display, so ask the window system
+whether it is on.
+
+`set_hdr_metadata` tells the display what the content was made for: mastering
+primaries, luminance range and content light levels (`HdrMetadata`). The
+swapchain keeps it and gives it again after every resize. It returns
+`UNSUPPORTED_FEATURE` when the driver takes no metadata.
+
 ## Acquire
 
 ```c3
@@ -190,7 +232,7 @@ remaining resources, including names when available.
 
 | Cause | Fault |
 |---|---|
-| platform or presentation unsupported | `UNSUPPORTED_FEATURE` |
+| platform, presentation or HDR metadata unsupported | `UNSUPPORTED_FEATURE` |
 | native surface lost | `SURFACE_LOST` |
 | surface changed | `SWAPCHAIN_OUT_OF_DATE` |
 | acquire or present timed out | `WAIT_TIMEOUT` |

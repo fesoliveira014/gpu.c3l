@@ -561,6 +561,30 @@ fn vk::PipelineStageFlags2 submit_wait_stages_to_vk(
     return barrier_before_stages_to_vk(stages, generated_work, task_shaders);
 }
 
+fn vk::ColorSpaceKHR color_space_to_vk(gpu::ColorSpace color_space) {
+    switch (color_space) {
+        case gpu::ColorSpace.SRGB_NONLINEAR:       return vk::ColorSpaceKHR.SRGB_NONLINEAR_KHR;
+        case gpu::ColorSpace.HDR10_ST2084:         return vk::ColorSpaceKHR.HDR10_ST2084_EXT;
+        case gpu::ColorSpace.EXTENDED_SRGB_LINEAR: return vk::ColorSpaceKHR.EXTENDED_SRGB_LINEAR_EXT;
+    }
+}
+
+fn vk::XYColorEXT chromaticity_to_vk(gpu::Chromaticity color) => { .x = color.x, .y = color.y };
+
+fn vk::HdrMetadataEXT hdr_metadata_to_vk(gpu::HdrMetadata* metadata) {
+    return {
+        .s_type                        = vk::StructureType.HDR_METADATA_EXT,
+        .display_primary_red           = chromaticity_to_vk(metadata.red),
+        .display_primary_green         = chromaticity_to_vk(metadata.green),
+        .display_primary_blue          = chromaticity_to_vk(metadata.blue),
+        .white_point                   = chromaticity_to_vk(metadata.white),
+        .max_luminance                 = metadata.max_luminance,
+        .min_luminance                 = metadata.min_luminance,
+        .max_content_light_level       = metadata.max_content_light_level,
+        .max_frame_average_light_level = metadata.max_frame_average_light_level,
+    };
+}
+
 fn gpu::PresentMode present_mode_from_vk(vk::PresentModeKHR mode) {
     switch (mode) {
         case vk::PresentModeKHR.IMMEDIATE_KHR: return gpu::PresentMode.IMMEDIATE;

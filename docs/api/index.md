@@ -316,6 +316,7 @@ Functions: `sampled_at`, `storage_at`, `texture_view_transition`,
 
 Types: `SwapchainHandle`, `SwapchainDesc`, `SwapchainInfo`,
 `SwapchainReadiness`, `AcquiredImage`, `PresentMode`, `PresentModeSupport`,
+`ColorSpace`, `SurfaceFormat`, `Chromaticity`, `HdrMetadata`,
 `DebugMessageCallback`, `DebugMessageSeverity`, `DebugResourceKind`,
 `DebugMessageCategory`, `DebugResourceRef`, `DebugMessage`.
 
@@ -324,7 +325,7 @@ SurfaceHandle}`, `gpu::surface::x11::{DisplayHandle, WindowHandle}`,
 `gpu::surface::win32::{InstanceHandle, WindowHandle}`.
 
 Constants: `SWAPCHAIN_HANDLE_INVALID`, `SWAPCHAIN_READINESS_INVALID`,
-`MAX_SWAPCHAINS`.
+`MAX_SWAPCHAINS`, `MAX_PREFERRED_SURFACE_FORMATS`, `MAX_SURFACE_FORMATS`.
 
 Methods: `SwapchainHandle.is_valid`, `SwapchainHandle.equals`,
 `SwapchainReadiness.is_valid`, `SwapchainReadiness.equals`.
@@ -332,7 +333,7 @@ Methods: `SwapchainHandle.is_valid`, `SwapchainHandle.equals`,
 Functions: each platform `create_surface`, `destroy_surface`,
 `create_swapchain`, `wait_swapchain_presentations`, `destroy_swapchain`,
 `resize_swapchain`, `get_swapchain_info`, `get_present_mode_support`,
-`acquire_next_image`, `present`.
+`get_surface_formats`, `set_hdr_metadata`, `acquire_next_image`, `present`.
 
 `RESOURCE_OWNER_KIND_COUNT` and `MAX_DEVICE_RESOURCE_OWNER` appear in the
 interface for handle encoding and are not configuration.

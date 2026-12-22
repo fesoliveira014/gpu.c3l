@@ -26,6 +26,7 @@ fn FormatBlock format_block(Format format) @private {
         case Format.R32_UINT:
         case Format.R32_FLOAT:
         case Format.D32_FLOAT:
+        case Format.RGB10A2_UNORM:
             return { 1, 1, 4 };
         case Format.S8_UINT:
             return { 1, 1, 1 };
@@ -168,6 +169,7 @@ fn bool texture_format_in_backend_profile(Format format) @private {
         case Format.D24_UNORM_S8_UINT:
         case Format.D32_FLOAT_S8_UINT:
         case Format.S8_UINT:
+        case Format.RGB10A2_UNORM:
             return true;
         default:
             return false;

@@ -22,6 +22,7 @@ limits an application must design around.
   and debug labels.
 - Timeline-based completion points, cross-queue waits, swapchain acquire
   and present, and explicit resize recovery.
+- HDR10 and scRGB presentation where the surface offers it, with HDR metadata.
 - Optional Vulkan validation, structured diagnostics, object naming,
   and leak reporting.
 - c3sl shaders that read the C3 declarations of the program, and GLSL

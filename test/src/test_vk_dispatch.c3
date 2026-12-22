@@ -135,6 +135,7 @@ fn void instance_capabilities_require_request_and_support() @test {
     assert(capabilities.surface, "requested supported surface discovery is enabled");
     assert(capabilities.surface_maintenance,
         "requested supported surface maintenance is enabled");
+    assert(capabilities.surface_color_space, "available surface color spaces are enabled");
     assert(capabilities.win32_surface, "available Win32 surface support is enabled");
     assert(capabilities.wayland_surface, "available Wayland surface support is enabled");
     assert(capabilities.xlib_surface, "available Xlib surface support is enabled");
@@ -146,6 +147,7 @@ fn void instance_capabilities_require_request_and_support() @test {
     assert(capabilities.surface, "supported base surface discovery is enabled");
     assert(!capabilities.surface_maintenance,
         "missing optional surface maintenance stays disabled");
+    assert(!capabilities.surface_color_space, "missing surface color spaces stay disabled");
     assert(capabilities.win32_surface, "supported Win32 surface support is enabled");
     assert(!capabilities.wayland_surface, "unsupported Wayland surface support remains disabled");
     assert(!capabilities.xlib_surface, "unsupported Xlib surface support remains disabled");

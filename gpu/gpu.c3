@@ -3358,12 +3358,13 @@ fn void? destroy_surface(Surface* surface) {
 
 <* Create a swapchain for the exact surface selected at device creation.
    The surface remains owned by its runtime and must outlive the swapchain.
-   The descriptor is borrowed only for the call.
+   The descriptor and its slices are borrowed only for the call.
    @param device : "Live presentation-enabled device."
    @param surface : "Borrowed matching runtime-owned surface."
    @param desc : "Borrowed requested extent, format, image count, usage, and present mode."
    @return "An owning swapchain handle, or a recoverable support, capacity, allocation, or surface fault."
-   @require desc != null : "desc must not be null" *>
+   @require desc != null : "desc must not be null"
+   @require desc.preferred_surface_formats.len <= MAX_PREFERRED_SURFACE_FORMATS : "desc.preferred_surface_formats must hold at most MAX_PREFERRED_SURFACE_FORMATS entries" *>
 fn SwapchainHandle? create_swapchain(Device* device, Surface* surface, SwapchainDesc* desc) {
     if (surface == null) {
         abort("gpu: null Surface");
@@ -3389,7 +3390,7 @@ fn SwapchainHandle? create_swapchain(Device* device, Surface* surface, Swapchain
     return swapchain;
 }
 
-<* Actual format, extent, image count, and present mode selected for a
+<* Actual format, color space, extent, image count, and present mode selected for a
    swapchain. Dormant swapchains return the dormant sentinel snapshot.
    @param device : "Live device that owns the swapchain."
    @param swapchain : "Swapchain to query."
@@ -3418,7 +3419,44 @@ fn PresentModeSupport? get_present_mode_support(Device* device, SwapchainHandle 
     );
 }
 
+<* Formats and color spaces the swapchain's surface offers now.
+   The list changes when the window moves to another display or the user
+   switches the display's HDR mode; resize_swapchain follows such a change.
+   @param device : "Live device that owns the swapchain."
+   @param swapchain : "Swapchain whose surface formats are queried."
+   @param storage : "Receives the pairs; MAX_SURFACE_FORMATS entries always suffice, further pairs are dropped."
+   @return "The filled part of storage, or a recoverable surface fault." *>
+fn SurfaceFormat[]? get_surface_formats(Device* device, SwapchainHandle swapchain, SurfaceFormat[] storage) {
+    gpu::internal::DeviceOperation operation = gpu::internal::begin_device_operation(device);
+    defer gpu::internal::end_device_operation(&operation);
+    return gpu::internal::vk::vk_get_surface_formats(
+        operation.state,
+        swapchain,
+        storage,
+    );
+}
+
+<* Tell the display what the content of an HDR swapchain was made for.
+   The swapchain keeps the metadata, gives it again after every resize, and
+   holds it back while it presents in SRGB_NONLINEAR.
+   Displays use it for their own tone mapping; the pixels are not changed.
+   @param device : "Live device that owns the swapchain."
+   @param swapchain : "Externally synchronized swapchain the metadata describes."
+   @param metadata : "Borrowed mastering display and content light levels."
+   @return "Success, or UNSUPPORTED_FEATURE when the driver takes no metadata."
+   @require metadata != null : "metadata must not be null" *>
+fn void? set_hdr_metadata(Device* device, SwapchainHandle swapchain, HdrMetadata* metadata) {
+    gpu::internal::DeviceOperation operation = gpu::internal::begin_device_operation(device);
+    defer gpu::internal::end_device_operation(&operation);
+    return gpu::internal::vk::vk_set_hdr_metadata(
+        operation.state,
+        swapchain,
+        metadata,
+    );
+}
+
 <* Recreate a quiescent swapchain under the same handle at a new extent.
+   The format and color space are chosen again from what the surface offers.
    Preconditions: no pending acquisition, presentation, command, or view use.
    Always checked: live identity, ownership, lifecycle state, and extent safety.
    Runtime failures: failed or zero-clamped rebuild leaves it dormant; other

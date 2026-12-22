@@ -33,6 +33,7 @@ alias DeviceDispatchLoadFn = fn VkDeviceDispatch (
 
 const ZString SWAPCHAIN_EXTENSION             = "VK_KHR_swapchain";
 const ZString SWAPCHAIN_MAINTENANCE_EXTENSION = "VK_EXT_swapchain_maintenance1";
+const ZString HDR_METADATA_EXTENSION          = "VK_EXT_hdr_metadata";
 const ZString DYNAMIC_STATE_3_EXTENSION       = "VK_EXT_extended_dynamic_state3";
 const ZString GENERATED_WORK_EXTENSION        = "VK_EXT_device_generated_commands";
 const ZString GENERATED_WORK_USAGE_EXTENSION = "VK_KHR_maintenance5";
@@ -123,6 +124,7 @@ struct VkDeviceState @public {
     gpu::DebugMessageCallback  debug_callback;
     void*                      debug_user_data;
     bool                       memory_budget_enabled;
+    bool                       hdr_metadata_enabled;
     bool                       device_heap_known;
     uint                       device_heap;
     bool                       draw_indirect_count;
@@ -1039,6 +1041,7 @@ fn gpu::Device? create_vk_device_from_runtime(
     VkDeviceDispatchPlan dispatch_plan = {
         .debug                   = debug_utils_enabled,
         .presentation            = state.presentation.enabled,
+        .hdr_metadata            = state.hdr_metadata_enabled,
         .generated_work          = state.generated_work.enabled,
         .acceleration_structures = state.acceleration_structures_enabled,
         .acceleration_structure_indirect_build =
@@ -1992,7 +1995,9 @@ fn void? create_logical_device_with_queue_infos(
     features2.features.shader_storage_image_array_dynamic_indexing = vk::TRUE;
 
     state.memory_budget_enabled = device_supports_extension(state.physical_device, "VK_EXT_memory_budget");
-    ZString[13] extensions;
+    state.hdr_metadata_enabled = state.presentation.enabled
+        && device_supports_extension(state.physical_device, HDR_METADATA_EXTENSION);
+    ZString[14] extensions;
     uint extension_count = 0;
     extensions[extension_count++] = DYNAMIC_STATE_3_EXTENSION;
     if (state.memory_budget_enabled) extensions[extension_count++] = "VK_EXT_memory_budget";
@@ -2033,6 +2038,9 @@ fn void? create_logical_device_with_queue_infos(
         }
         extensions[extension_count++] = SWAPCHAIN_EXTENSION;
         extensions[extension_count++] = SWAPCHAIN_MAINTENANCE_EXTENSION;
+        if (state.hdr_metadata_enabled) {
+            extensions[extension_count++] = HDR_METADATA_EXTENSION;
+        }
     }
 
     vk::DeviceCreateInfo device_info = vk::device_create_info()

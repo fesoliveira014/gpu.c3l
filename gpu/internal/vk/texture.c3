@@ -265,6 +265,7 @@ fn vk::Format format_to_vk(gpu::Format format) {
         case gpu::Format.D24_UNORM_S8_UINT: return vk::Format.D24_UNORM_S8_UINT;
         case gpu::Format.D32_FLOAT_S8_UINT: return vk::Format.D32_SFLOAT_S8_UINT;
         case gpu::Format.S8_UINT:           return vk::Format.S8_UINT;
+        case gpu::Format.RGB10A2_UNORM:     return vk::Format.A2B10G10R10_UNORM_PACK32;
         case gpu::Format.BC1_RGBA_UNORM:    return vk::Format.BC1_RGBA_UNORM_BLOCK;
         case gpu::Format.BC1_RGBA_SRGB:     return vk::Format.BC1_RGBA_SRGB_BLOCK;
         case gpu::Format.BC3_UNORM:         return vk::Format.BC3_UNORM_BLOCK;

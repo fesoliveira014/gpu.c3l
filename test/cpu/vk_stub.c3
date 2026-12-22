@@ -1721,6 +1721,31 @@ fn gpu::PresentModeSupport? vk_get_present_mode_support(
     return { .fifo = true };
 }
 
+fn gpu::SurfaceFormat[]? vk_get_surface_formats(
+    VkDeviceState* state,
+    gpu::SwapchainHandle handle,
+    gpu::SurfaceFormat[] storage,
+) {
+    if (state == null || !state.swapchain_live || state.swapchain != handle) {
+        abort("gpu: stale SwapchainHandle");
+    }
+    if (storage.len == 0) return storage;
+    storage[0] = { .format = state.swapchain_info.format };
+    return storage[:1];
+}
+
+fn void? vk_set_hdr_metadata(
+    VkDeviceState* state,
+    gpu::SwapchainHandle handle,
+    gpu::HdrMetadata* metadata,
+) {
+    (void)metadata;
+    if (state == null || !state.swapchain_live || state.swapchain != handle) {
+        abort("gpu: stale SwapchainHandle");
+    }
+    return gpu::UNSUPPORTED_FEATURE~;
+}
+
 fn gpu::Device? stub_create_anisotropy_disabled_device() {
     VkDeviceState* state = mem::new(VkDeviceState);
     defer catch mem::free(state);

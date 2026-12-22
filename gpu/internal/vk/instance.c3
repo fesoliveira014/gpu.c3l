@@ -11,6 +11,7 @@ const ZString DEBUG_UTILS_EXTENSION = "VK_EXT_debug_utils";
 const ZString SURFACE_EXTENSION              = "VK_KHR_surface";
 const ZString SURFACE_CAPABILITIES_EXTENSION = "VK_KHR_get_surface_capabilities2";
 const ZString SURFACE_MAINTENANCE_EXTENSION  = "VK_EXT_surface_maintenance1";
+const ZString SURFACE_COLOR_SPACE_EXTENSION  = "VK_EXT_swapchain_colorspace";
 const ZString WAYLAND_SURFACE_EXTENSION = "VK_KHR_wayland_surface";
 const ZString XLIB_SURFACE_EXTENSION    = "VK_KHR_xlib_surface";
 const ZString WIN32_SURFACE_EXTENSION   = "VK_KHR_win32_surface";
@@ -28,6 +29,7 @@ struct VkInstanceCapabilities {
     bool debug_utils;
     bool surface;
     bool surface_maintenance;
+    bool surface_color_space;
     bool win32_surface;
     bool wayland_surface;
     bool xlib_surface;
@@ -74,6 +76,8 @@ fn VkInstanceCapabilities resolve_instance_capabilities(
         capabilities.surface_maintenance =
             supports(SURFACE_CAPABILITIES_EXTENSION)
             && supports(SURFACE_MAINTENANCE_EXTENSION);
+        capabilities.surface_color_space =
+            supports(SURFACE_COLOR_SPACE_EXTENSION);
         capabilities.wayland_surface =
             supports(WAYLAND_SURFACE_EXTENSION);
         capabilities.xlib_surface =
@@ -140,6 +144,9 @@ fn VkInstanceCreateResult? create_vk_instance(VkInstanceDesc* desc) {
             if (capabilities.surface_maintenance) {
                 extensions[extension_count++] = SURFACE_CAPABILITIES_EXTENSION;
                 extensions[extension_count++] = SURFACE_MAINTENANCE_EXTENSION;
+            }
+            if (capabilities.surface_color_space) {
+                extensions[extension_count++] = SURFACE_COLOR_SPACE_EXTENSION;
             }
             if (capabilities.wayland_surface) {
                 extensions[extension_count++] = WAYLAND_SURFACE_EXTENSION;
