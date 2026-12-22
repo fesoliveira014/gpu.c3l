@@ -309,7 +309,8 @@ its own.
 | Thread-safe | adapter queries; `is_device_lost` and other device queries; allocation, texture, view, sampler, pipeline, and acceleration-structure operations; completion poll and wait; operations on distinct objects |
 | Thread-confined | a `CommandList` and all copies of it; the allocator while a recording is live |
 
-Distinct allocators record in parallel. Moving an `ExecutableCommandList` to
+Distinct allocators record in parallel, and so do pipeline creations: no lock
+is held while the driver compiles. Moving an `ExecutableCommandList` to
 a submit thread needs an application happens-before edge. Submit, present,
 and sparse-bind host calls on the same native queue share one application
 synchronization boundary, including when semantic queue roles alias. Separate

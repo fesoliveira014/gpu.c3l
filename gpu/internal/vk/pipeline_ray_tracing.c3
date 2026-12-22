@@ -497,8 +497,6 @@ fn gpu::PipelineHandle? vk_create_ray_tracing_pipeline_with_ops(
     gpu::RayTracingPipelineDesc* desc,
     RayTracingPipelineCreateOps* create_ops,
 ) {
-    state.pipeline_creation_mutex.lock()!!;
-    defer state.pipeline_creation_mutex.unlock();
     RayTracingPipelineShape shape =
         normalize_ray_tracing_pipeline_desc(state, desc)!;
     if (state.ray_tracing_layout == null || create_ops == null) {

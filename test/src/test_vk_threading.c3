@@ -20,6 +20,11 @@ const char[*] THR_COMP_SPIRV = root_pointer::COMP_SPIRV;
 const uint THR_THREADS = 4;
 const uint THR_ITERS = 32;
 const uint THR_ELEMENTS = 64;
+// Longest wait of a racer for the others before it calls the creations serialized.
+const uint THR_MEET_LIMIT_MS = 5000;
+const gpu::Format[*] THR_PIPELINE_FORMATS = { R8_UNORM, RG8_UNORM, RGBA8_UNORM, BGRA8_UNORM };
+// Every format without and with a depth target.
+const uint THR_PIPELINES = THR_PIPELINE_FORMATS.len * 2;
 const usz THR_TRANSFER_BYTES = 256;
 const uint ALLOCATOR_WORKER_CHURN_COUNT = vk::MAX_COMMAND_ALLOCATORS + 1;
 
@@ -352,40 +357,151 @@ fn void concurrent_sampler_interning_converges() @test {
 struct PipelineRaceArgs {
     gpu::Device*        device;
     gpu::ShaderDesc     shader;
-    gpu::PipelineHandle handle;
+    Atomic{uint}        creating;
+    Atomic{bool}        serialized;
+    Atomic{uint}        created;
+    Atomic{uint}        refused;
+    gpu::PipelineHandle[THR_THREADS] handles;
+}
+
+<* Holds each native creation until every racer is inside one. *>
+fn vk::Result meet_in_compute_pipeline_create(
+    void* user_data,
+    vk::Device device,
+    vk::PipelineCache pipeline_cache,
+    vk::ComputePipelineCreateInfo* create_info,
+    vk::Pipeline* pipeline,
+) {
+    PipelineRaceArgs* race = (PipelineRaceArgs*)user_data;
+    (void)race.creating.add(1, AtomicOrdering.ACQUIRE_RELEASE);
+    for (uint waited_ms = 0; race.creating.load(AtomicOrdering.ACQUIRE) < THR_THREADS; waited_ms++) {
+        if (waited_ms == THR_MEET_LIMIT_MS) {
+            race.serialized.store(true, AtomicOrdering.RELEASE);
+            break;
+        }
+        thread::sleep_ms(1)!!;
+    }
+    return vk::create_compute_pipelines(
+        device:            device,
+        pipeline_cache:    pipeline_cache,
+        create_info_count: 1,
+        p_create_infos:    create_info,
+        p_allocator:       null,
+        p_pipelines:       pipeline,
+    );
 }
 
 fn int pipeline_race_worker(void* arg) {
-    PipelineRaceArgs* args = (PipelineRaceArgs*)arg;
+    PipelineRaceArgs* race = (PipelineRaceArgs*)arg;
     @pool_init(&allocators::LIBC_ALLOCATOR, 64 * 1024) {
-        gpu::ComputePipelineDesc desc = { .shader = args.shader };
-        args.handle = gpu::create_compute_pipeline(args.device, &desc)!!;
+        gpu::internal::DeviceOperation operation = gpu::internal::begin_device_operation(race.device);
+        defer gpu::internal::end_device_operation(&operation);
+        vk::ComputePipelineCreateOps create_ops = vk::compute_pipeline_create_ops_real();
+        create_ops.user_data = race;
+        create_ops.create = &meet_in_compute_pipeline_create;
+        gpu::ComputePipelineDesc desc = { .shader = race.shader };
+        gpu::PipelineHandle? handle = vk::vk_create_compute_pipeline_with_ops(
+            state:      operation.state,
+            desc:       &desc,
+            create_ops: &create_ops,
+        );
+        if (catch refusal = handle) {
+            if (refusal == gpu::SLOT_TABLE_FULL) (void)race.refused.add(1, AtomicOrdering.RELEASE);
+            return 0;
+        }
+        gpu::internal::retain_device_children(&operation);
+        race.handles[race.created.add(1, AtomicOrdering.ACQUIRE_RELEASE)] = handle;
     };
     return 0;
 }
 
 fn void same_descriptor_pipeline_race() @test {
+    // The second row leaves fewer slots than racers that passed the capacity check.
+    foreach (capacity : (uint[2]){ THR_THREADS, THR_THREADS / 2 }) {
+        gpu::RuntimeDesc runtime = {
+            .enable_vulkan_validation = true,
+            .pipeline_capacity = capacity,
+            .application_name  = "gpu_pipeline_race_test",
+        };
+        gpu::Device device = create_test_device(&runtime)!!;
+        defer destroy_test_device(&device)!!;
+
+        PipelineRaceArgs race = {
+            .device = &device,
+            .shader = { .spirv = THR_COMP_SPIRV[..], .entry_point = root_pointer::COMP },
+        };
+        Thread[THR_THREADS] threads;
+        foreach (&t : threads) t.create(&pipeline_race_worker, &race)!!;
+        foreach (&t : threads) t.join()!!;
+
+        uint created = race.created.load(AtomicOrdering.ACQUIRE);
+        assert(!race.serialized.load(AtomicOrdering.ACQUIRE), "native creations of several threads overlap");
+        assert(created == capacity && race.refused.load(AtomicOrdering.ACQUIRE) == THR_THREADS - capacity,
+            "%d of %d racers got a handle", created, THR_THREADS);
+        vk::VkDeviceState* state = gpu::internal::device_slots[device.index].data.state;
+        assert(vk::pipeline_cache_entry_count(state) == 1, "same-key race converges to one entry");
+        uint entry = state.pipelines.slots[race.handles[0].index].value.entry;
+        assert(state.pipeline_cache.entries[entry].refcount == capacity,
+            "refcount equals the number of handles");
+        foreach (handle : race.handles[:created]) gpu::destroy_pipeline(&device, handle)!!;
+        assert(vk::pipeline_cache_entry_count(state) == 0, "all aliases released the entry");
+        assert(vk::shader_store_live_count(state) == 0 && vk::shader_store_index_consistent(state),
+            "every racer released its shader");
+    }
+}
+
+struct PipelineStormArgs {
+    gpu::Device* device;
+    uint         first;
+    gpu::PipelineHandle[THR_PIPELINES] handles;
+}
+
+fn int pipeline_storm_worker(void* arg) {
+    PipelineStormArgs* args = (PipelineStormArgs*)arg;
+    @pool_init(&allocators::LIBC_ALLOCATOR, 64 * 1024) {
+        CacheShaders shaders = make_cache_shaders();
+        for (uint i = 0; i < THR_PIPELINES; i++) {
+            uint variant = (args.first + i) % THR_PIPELINES;
+            gpu::Format[1] colors = { THR_PIPELINE_FORMATS[variant % THR_PIPELINE_FORMATS.len] };
+            gpu::GraphicsPipelineDesc desc = base_graphics_desc(&shaders, colors[..]);
+            if (variant >= THR_PIPELINE_FORMATS.len) desc.depth_format = gpu::Format.D32_FLOAT;
+            args.handles[variant] = gpu::create_graphics_pipeline(args.device, &desc)!!;
+            // Growth and reuse of the tables beside the other threads' creations.
+            gpu::destroy_pipeline(args.device, args.handles[variant])!!;
+            args.handles[variant] = gpu::create_graphics_pipeline(args.device, &desc)!!;
+        }
+    };
+    return 0;
+}
+
+fn void equal_and_different_pipelines_from_several_threads() @test {
     gpu::Device device = make_thr_device();
     defer destroy_test_device(&device)!!;
 
-    gpu::ShaderDesc comp_sd = { .spirv = THR_COMP_SPIRV[..], .entry_point = root_pointer::COMP };
-    gpu::ShaderDesc shader = comp_sd;
-
-    PipelineRaceArgs[THR_THREADS] args;
-    Thread[THR_THREADS] threads;
-    for (uint i = 0; i < THR_THREADS; i++) {
-        args[i] = { .device = &device, .shader = shader };
-        threads[i].create(&pipeline_race_worker, &args[i])!!;
+    PipelineStormArgs[THR_THREADS * 2] args;
+    Thread[args.len] threads;
+    foreach (i, &t : threads) {
+        // Pairs of threads ask for the same pipelines in the same order.
+        args[i] = { .device = &device, .first = (uint)i / 2 };
+        t.create(&pipeline_storm_worker, &args[i])!!;
     }
     foreach (&t : threads) t.join()!!;
 
     vk::VkDeviceState* state = gpu::internal::device_slots[device.index].data.state;
-    assert(vk::pipeline_cache_entry_count(state) == 1, "same-key race converges to one entry");
-    uint entry = state.pipelines.slots[args[0].handle.index].value.entry;
-    assert(state.pipeline_cache.entries[entry].refcount == THR_THREADS,
-        "refcount equals the number of racing creates");
-    foreach (&a : args) gpu::destroy_pipeline(&device, a.handle)!!;
-    assert(vk::pipeline_cache_entry_count(state) == 0, "all aliases released the entry");
+    assert(vk::pipeline_cache_entry_count(state) == THR_PIPELINES, "one entry per different pipeline");
+    assert(vk::pipeline_cache_index_consistent(state) && vk::shader_store_index_consistent(state), "the tables stay consistent");
+    assert(vk::shader_store_live_count(state) == 2, "every pipeline shares the two shaders");
+    for (uint variant = 0; variant < THR_PIPELINES; variant++) {
+        uint entry = state.pipelines.slots[args[0].handles[variant].index].value.entry;
+        assert(state.pipeline_cache.entries[entry].refcount == args.len, "variant %d has one handle per thread", variant);
+        foreach (&storm : args) {
+            assert(state.pipelines.slots[storm.handles[variant].index].value.entry == entry, "equal pipelines share an entry");
+        }
+    }
+    foreach (&storm : args) {
+        foreach (handle : storm.handles) gpu::destroy_pipeline(&device, handle)!!;
+    }
+    assert(vk::pipeline_cache_entry_count(state) == 0 && vk::shader_store_live_count(state) == 0, "every handle was released");
 }
 
 fn int generated_scratch_worker(void* raw_args) {

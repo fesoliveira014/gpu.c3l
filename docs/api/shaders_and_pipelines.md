@@ -227,8 +227,14 @@ retain pipelines. Keep each pipeline alive through its last GPU use;
 cached command state does not extend its lifetime.
 
 Equal descriptions on one device share a private cached pipeline; each
-`PipelineHandle` is still a separate owner with its own lifetime. Pipeline
-calls are thread-safe.
+`PipelineHandle` is still a separate owner with its own lifetime.
+
+Pipeline calls are thread-safe, and creations on several threads compile in
+parallel. Threads that create equal pipelines at the same time may each compile
+one, and all get handles of the one that finished first. A creation takes its
+handle at its end, so with too few free slots for the creations that run at
+once, the last to finish return `SLOT_TABLE_FULL`. The pipeline-cache functions
+below must not run beside a creation.
 
 ## Pipeline cache
 

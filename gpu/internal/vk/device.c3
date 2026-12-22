@@ -155,7 +155,6 @@ struct VkDeviceState @public {
     TimestampPoolTable         timestamp_pools;
     AccelerationStructureTable acceleration_structures;
     Mutex                      resource_mutex;
-    Mutex                      pipeline_creation_mutex;
     Mutex                      texture_view_cache_mutex;
     Mutex                      command_mutex;
     ulong                      next_submit_visit_epoch;
@@ -774,7 +773,6 @@ fn gpu::Device? create_vk_device_from_runtime(
     state.resource_mutex.init()!;
     state.pending_init_mutex.init()!;
     state.init_submit_mutex.init()!;
-    state.pipeline_creation_mutex.init()!;
     state.texture_view_cache_mutex.init()!;
     state.command_mutex.init()!;
 
@@ -1461,7 +1459,6 @@ fn void destroy_state(VkDeviceState* state) @private {
         mem::free(state.pending_inits.handles.ptr);
         state.pending_inits.handles = {};
     }
-    if (state.pipeline_creation_mutex.is_initialized()) (void)state.pipeline_creation_mutex.destroy();
     if (state.texture_view_cache_mutex.is_initialized()) (void)state.texture_view_cache_mutex.destroy();
     if (state.command_mutex.is_initialized())        (void)state.command_mutex.destroy();
     if (state.presentation.queue_mutex.is_initialized()) (void)state.presentation.queue_mutex.destroy();

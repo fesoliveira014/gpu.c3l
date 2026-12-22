@@ -607,8 +607,6 @@ fn gpu::PipelineHandle? vk_create_graphics_pipeline_with_ops(
     gpu::GraphicsPipelineDesc* desc,
     GraphicsPipelineCreateOps* create_ops,
 ) {
-    state.pipeline_creation_mutex.lock()!!;
-    defer state.pipeline_creation_mutex.unlock();
     validate_graphics_pipeline_desc(state, desc)!;
     ShaderIdentityInput[2] shader_inputs;
     normalize_shader_input(
@@ -702,8 +700,6 @@ fn gpu::PipelineHandle? vk_create_mesh_pipeline_with_ops(
     gpu::MeshPipelineDesc* desc,
     GraphicsPipelineCreateOps* create_ops,
 ) {
-    state.pipeline_creation_mutex.lock()!!;
-    defer state.pipeline_creation_mutex.unlock();
     validate_mesh_pipeline_desc(state, desc)!;
     bool has_task = desc.task_shader.spirv.len > 0;
     ShaderIdentityInput[3] shader_inputs;

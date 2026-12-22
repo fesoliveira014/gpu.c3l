@@ -282,8 +282,6 @@ fn gpu::PipelineHandle? vk_create_compute_pipeline_with_ops(
     gpu::ComputePipelineDesc* desc,
     ComputePipelineCreateOps* create_ops,
 ) {
-    state.pipeline_creation_mutex.lock()!!;
-    defer state.pipeline_creation_mutex.unlock();
     ShaderIdentityInput shader_input;
     normalize_shader_input(
         state:          state,
