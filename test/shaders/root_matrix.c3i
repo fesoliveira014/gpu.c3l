@@ -4,10 +4,17 @@ import gpu, std::math;
 const uint MATRIX_ROOT_WORKGROUP = 64;
 
 struct MatrixRoot {
-    GpuAddress output_gpu;
-    uint       count;
-    uint       _pad0;
-    Matrix4f   transform;
-    Vec4f[4]   planes;
-    uint[8]    ids;
+    GpuAddress  output_gpu;
+    uint        count;
+    uint        _pad0;
+    Matrix4f    transform;
+    Vec4f[4]    planes;
+    uint[8]     ids;
+    Matrix2f[2] pair;
+    GpuAddress  copies_gpu;
+}
+
+struct MatrixCopy {
+    Matrix4f    transform;
+    Matrix2f[2] pair;
 }

@@ -169,6 +169,14 @@ fn void matrix_and_array_root_round_trips() @test {
         debug_name:   "matrix_output",
     )!!;
     defer free_owned_span(&device, &output)!!;
+    OwnedSpan copies = allocate_owned_span(
+        device:       &device,
+        size:         MATRIX_ROOT_COUNT * MatrixCopy::size,
+        memory_class: gpu::MemoryClass.CPU_READ,
+        access:       { .compute },
+        debug_name:   "matrix_copies",
+    )!!;
+    defer free_owned_span(&device, &copies)!!;
     OwnedSpan root_owned = allocate_owned_span(
         device:       &device,
         size:         MatrixRoot::size,
@@ -182,6 +190,8 @@ fn void matrix_and_array_root_round_trips() @test {
         .output_gpu = test_span_address(&device, output.span),
         .count      = MATRIX_ROOT_COUNT,
         .transform  = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
+        .pair       = { { 1, 2, 3, 4 }, { 5, 6, 7, 8 } },
+        .copies_gpu = test_span_address(&device, copies.span),
     };
     for (uint k = 0; k < 4; k++) root.planes[k] = { (float)k + 1, (float)k + 2, (float)k + 3, 1 };
     for (uint k = 0; k < 8; k++) root.ids[k] = 10 * k;
@@ -214,6 +224,16 @@ fn void matrix_and_array_root_round_trips() @test {
         expected[3] += (float)root.ids[i % 8];
         for (uint c = 0; c < 4; c++) {
             assert(results[i][c] == expected[c], "matrix and array root values round-trip through the shader");
+        }
+    }
+
+    gpu::invalidate_mapped_span(&device, copies.span)!!;
+    MatrixCopy* copied = (MatrixCopy*)test_span_mapping(&device, copies.span).ptr;
+    for (uint i = 0; i < MATRIX_ROOT_COUNT; i++) {
+        Matrix4f transform = copied[i].transform;
+        assert(transform == root.transform, "a matrix at a GPU address keeps its columns: %s", transform);
+        foreach (k, pair : root.pair) {
+            assert(copied[i].pair[k] == pair, "an array of matrices keeps its columns: %s", copied[i].pair[k]);
         }
     }
 }
