@@ -52,7 +52,7 @@ no resource. Common pairs:
 | `.acceleration_structure_build` | `.compute`, `.ray_tracing` | before a query or trace |
 | `.compute` | `.indirect, .acceleration_structure_build` | GPU-written build ranges |
 
-The AS-build stage covers AS clone operations too. A build, barrier, and
+The AS-build stage covers AS clone and compaction operations too. A build, barrier, and
 dependent clone or compatible update can share a list without a host wait.
 A second list can also be recorded before producer completion is polled;
 submit it with a completion wait at its first dependent stage. A host wait

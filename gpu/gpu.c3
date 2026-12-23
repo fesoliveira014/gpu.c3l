@@ -1243,7 +1243,7 @@ fn SamplerIndex? intern_sampler(Device* device, SamplerDesc* desc) {
    @param desc : "Borrowed immutable BLAS or TLAS capacity descriptor."
    @return "Storage and scratch requirements, or a recoverable support fault."
    @require desc != null : "desc must not be null"
-   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
+   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a compacted_size only with allow_compaction, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
 fn AccelerationStructureRequirements? get_acceleration_structure_requirements(
     Device* device,
     AccelerationStructureDesc* desc,
@@ -1266,7 +1266,7 @@ fn AccelerationStructureRequirements? get_acceleration_structure_requirements(
    @param desc : "Borrowed immutable BLAS or TLAS capacity descriptor."
    @return "An owning handle, or a recoverable support, capacity, or allocation fault."
    @require desc != null : "desc must not be null"
-   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
+   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a compacted_size only with allow_compaction, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
 fn AccelerationStructureHandle? create_acceleration_structure(Device* device, AccelerationStructureDesc* desc) {
     gpu::internal::DeviceOperation operation =
         gpu::internal::begin_device_operation(device);
@@ -1295,7 +1295,7 @@ fn AccelerationStructureHandle? create_acceleration_structure(Device* device, Ac
    @param offset : "Aligned byte offset within the allocation."
    @return "An owning handle, or a recoverable support, capacity, or allocation fault."
    @require desc != null : "desc must not be null"
-   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
+   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a compacted_size only with allow_compaction, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
 fn AccelerationStructureHandle? create_placed_acceleration_structure(
     Device* device,
     AccelerationStructureDesc* desc,
@@ -1331,7 +1331,7 @@ fn AccelerationStructureHandle? create_placed_acceleration_structure(
    @param desc : "Borrowed immutable BLAS or TLAS capacity descriptor."
    @return "The owning structure and allocation pair, or a recoverable support, capacity, or allocation fault."
    @require desc != null : "desc must not be null"
-   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
+   @require gpu::internal::acceleration_structure_desc_valid(desc) : "desc must have known flags without both prefer_fast_trace and prefer_fast_build, a compacted_size only with allow_compaction, a defined kind, geometries of one defined kind with nonzero counts, a defined index type and a primitive total that fits in uint for a bottom-level structure, and a nonzero max_instance_count with no geometries for a top-level structure" *>
 fn DedicatedAccelerationStructure? create_dedicated_acceleration_structure(
     Device* device,
     AccelerationStructureDesc* desc,
@@ -2296,6 +2296,61 @@ fn void? cmd_clone_acceleration_structure(
     gpu::internal::vk::CommandRecord* record =
         gpu::internal::recording_command(commands);
     return gpu::internal::vk::vk_cmd_clone_acceleration_structure(
+        record,
+        source,
+        destination,
+    );
+}
+
+<* Record a device write of the storage size a compacted copy of `source` needs,
+   one `ulong`, into caller storage. The write is a transfer after a device-side
+   wait for the value; this call never waits on the host.
+   The build of `source` must precede execution behind an
+   `.acceleration_structure_build` barrier, and `source` must have been created
+   with `flags.allow_compaction` and not be a compacted copy; those rules read
+   structure state, so a violation panics in safe builds. Two writes for one
+   structure must not execute at the same time.
+   @param commands : "Live recording token outside a render pass."
+   @param source : "Structure built before execution and kept live through completion."
+   @param dst : "Destination GPU span, large and aligned enough for one ulong."
+   @return "Success, or a recoverable command, capacity, or support fault."
+   @require gpu::internal::span_holds_records(dst, ulong::size, 1) : "dst must be nonempty and hold one packed ulong value" *>
+fn void? cmd_write_compacted_size(
+    CommandList* commands,
+    AccelerationStructureHandle source,
+    GpuSpan dst,
+) {
+    gpu::internal::vk::CommandRecord* record =
+        gpu::internal::recording_command(commands);
+    return gpu::internal::vk::vk_cmd_write_compacted_size(
+        record,
+        source,
+        dst,
+    );
+}
+
+<* Record one device copy of `source` into the smaller storage its compacted
+   form needs. The application orders source construction before execution; no
+   host wait or implicit barrier. The copy traces like the source and has an
+   address of its own; it can be cloned, never built, updated or compacted.
+   `source` must have been created with `flags.allow_compaction`, and
+   `destination` with the same descriptor and the `compacted_size` that
+   `cmd_write_compacted_size` reported for `source`. Those rules read structure
+   state, so a violation panics in safe builds; the reported size itself is not
+   checked.
+   @param commands : "Live recording token outside a render pass."
+   @param source : "Source constructed before execution and kept live through completion."
+   @param destination : "Compatible destination created with a compacted_size, kept live through completion."
+   @return "Success, or a recoverable command, capacity, or support fault."
+   @require source != destination : "source and destination must be distinct acceleration structures" *>
+fn void? cmd_compact_acceleration_structure(
+    CommandList* commands,
+    AccelerationStructureHandle source,
+    AccelerationStructureHandle destination,
+) {
+    gpu::internal::vk::CommandRecord* record =
+        gpu::internal::recording_command(commands);
+    return gpu::internal::vk::vk_cmd_compact_acceleration_structure(
         record,
         source,
         destination,

@@ -714,8 +714,14 @@ fn void acceleration_structure_desc_rules_reject_each_clause() @test {
 
     blas.flags = { .prefer_fast_trace, .prefer_fast_build };
     assert(!gpu::internal::acceleration_structure_desc_valid(&blas), "fast trace and fast build conflict");
-    blas.flags = (AccelerationStructureBuildFlags)(1u << 4);
+    blas.flags = (AccelerationStructureBuildFlags)(1u << 5);
     assert(!gpu::internal::acceleration_structure_desc_valid(&blas), "unknown build flag bits");
+    blas.flags = {};
+    blas.compacted_size = 1;
+    assert(!gpu::internal::acceleration_structure_desc_valid(&blas), "a compacted size needs allow_compaction");
+    blas.flags.allow_compaction = true;
+    assert(gpu::internal::acceleration_structure_desc_valid(&blas), "a compaction destination");
+    blas.compacted_size = 0;
     blas.flags = {};
 
     geometry[0] = triangle_capacity(0, 1);

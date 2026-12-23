@@ -161,6 +161,9 @@ struct VkDeviceState @public {
     AllocationTable            allocations;
     TimestampPoolTable         timestamp_pools;
     AccelerationStructureTable acceleration_structures;
+    // One compacted-size query per slot of `acceleration_structures`, made with
+    // the first cmd_write_compacted_size.
+    vk::QueryPool              compacted_size_queries;
     Mutex                      resource_mutex;
     Mutex                      texture_view_cache_mutex;
     Mutex                      command_mutex;

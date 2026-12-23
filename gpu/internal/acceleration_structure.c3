@@ -5,7 +5,7 @@ import gpu;
 const uint ACCELERATION_STRUCTURE_INSTANCE_FIELD_MAX @private = 0x00FF_FFFF;
 const uint ACCELERATION_STRUCTURE_INSTANCE_MASK_MAX @private = 0xFF;
 const uint ACCELERATION_STRUCTURE_INSTANCE_FLAGS @private = 0x0F;
-const uint ACCELERATION_STRUCTURE_BUILD_FLAGS @private = 0x0F;
+const uint ACCELERATION_STRUCTURE_BUILD_FLAGS @private = 0x1F;
 const uint ACCELERATION_STRUCTURE_GEOMETRY_FLAGS @private = 0x01;
 const usz ACCELERATION_STRUCTURE_TRIANGLE_VERTEX_BYTES @private = 12;
 const usz ACCELERATION_STRUCTURE_AABB_BYTES @private = 24;
@@ -24,6 +24,7 @@ struct NormalizedAccelerationStructureDesc {
     NormalizedAccelerationStructureGeometry[] geometries;
     uint                                      max_instance_count;
     AccelerationStructureBuildFlags           flags;
+    usz                                       compacted_size;
     AccelerationStructureRequirements         requirements;
 }
 
@@ -117,7 +118,8 @@ fn bool acceleration_structure_capacity_geometry_valid(
 }
 
 <* Rules on a capacity description that read no device state: known flag bits
-   without both fast-trace and fast-build, a defined kind, a bottom-level
+   without both fast-trace and fast-build, a compacted size only with
+   allow_compaction, a defined kind, a bottom-level
    description with geometries of one defined kind and no instances, a
    top-level description with instances and no geometries, per-geometry counts,
    index type and flags, and a primitive total that fits in uint. *>
@@ -125,7 +127,8 @@ fn bool acceleration_structure_desc_valid(
     AccelerationStructureDesc* desc,
 ) @private {
     if (((uint)desc.flags & ~ACCELERATION_STRUCTURE_BUILD_FLAGS) != 0
-        || (desc.flags.prefer_fast_trace && desc.flags.prefer_fast_build)) {
+        || (desc.flags.prefer_fast_trace && desc.flags.prefer_fast_build)
+        || (desc.compacted_size != 0 && !desc.flags.allow_compaction)) {
         return false;
     }
     switch (desc.kind) {
@@ -230,6 +233,7 @@ fn void? normalize_acceleration_structure_desc(
         .geometries         = geometry_storage,
         .max_instance_count = desc.max_instance_count,
         .flags              = desc.flags,
+        .compacted_size     = desc.compacted_size,
     };
 }
 

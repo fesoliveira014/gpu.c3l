@@ -28,7 +28,8 @@ limits an application must design around.
 - c3sl shaders that read the C3 declarations of the program, and GLSL
   twins of the library records for GLSL shaders.
 - Opt-in ray queries: triangle and AABB BLAS, TLAS instances, in-place
-  updates, device clones, GPU-written build ranges, and a bindless TLAS heap.
+  updates, device clones, compaction, GPU-written build ranges, and a bindless
+  TLAS heap.
 - Opt-in ray-tracing pipelines: all six shader roles, triangle and
   procedural hit groups, caller-owned SBTs, direct and indirect traces, and
   per-group stack queries with optional dynamic stack sizing.
@@ -46,8 +47,8 @@ limits an application must design around.
 - Package-registry distribution; consumers vendor the library.
 - Ray-tracing pipeline libraries, capture replay, deferred creation,
   automatic stack sizing, or batched dispatch.
-- Acceleration-structure compaction, serialization, host builds, or
-  updates into a different destination.
+- Acceleration-structure serialization, host builds, or updates into a
+  different destination.
 
 ## Required device profile
 

@@ -554,6 +554,13 @@ Rules:
   to use the clone. A cloned TLAS needs its own view and still refers to the
   BLASes represented by its instance addresses: it neither owns nor retargets
   those references. Keep those BLASes alive through the cloned TLAS's uses.
+- A structure built with `allow_compaction` can be copied into less storage:
+  write its size with `cmd_write_compacted_size`, read the value back once the
+  commands complete, create the destination from the same descriptor with that
+  `compacted_size`, and record `cmd_compact_acceleration_structure`. The copy
+  has an address of its own, so instances name it from then on; the source can go
+  after the last use of its own address. The copy cannot be built, updated or
+  compacted again.
 - Direct and indirect updates may follow either build form when actual GPU
   counts and other update parameters are compatible. Indirect descriptor maxima
   remain bounds, never observed execution counts.

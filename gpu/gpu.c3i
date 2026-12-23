@@ -745,6 +745,7 @@ bitstruct AccelerationStructureBuildFlags : uint {
     bool prefer_fast_trace : 1;
     bool prefer_fast_build : 2;
     bool minimize_memory   : 3;
+    bool allow_compaction  : 4;
 }
 
 bitstruct AccelerationStructureGeometryFlags : uint {
@@ -781,6 +782,9 @@ struct AccelerationStructureDesc {
     AccelerationStructureGeometryDesc[] geometries;
     uint                                max_instance_count;
     AccelerationStructureBuildFlags     flags;
+    // The size `cmd_write_compacted_size` reported, for the destination of
+    // `cmd_compact_acceleration_structure`; zero for a structure that is built.
+    usz                                 compacted_size;
     ZString                             debug_name;
 }
 

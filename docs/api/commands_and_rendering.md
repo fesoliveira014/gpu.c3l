@@ -459,6 +459,8 @@ gpu::cmd_update_acceleration_structure(&commands, &build_desc)!;               /
 gpu::cmd_build_acceleration_structure_indirect(&commands, &build_desc, ranges_span)!;
 gpu::cmd_update_acceleration_structure_indirect(&commands, &build_desc, ranges_span)!;
 gpu::cmd_clone_acceleration_structure(&commands, source, destination)!;
+gpu::cmd_write_compacted_size(&commands, source, size_span)!;                  // one ulong; allow_compaction
+gpu::cmd_compact_acceleration_structure(&commands, source, compacted)!;        // compacted: created with that compacted_size
 ```
 
 `AccelerationStructureBuildDesc` names the destination, ordered geometry
@@ -478,7 +480,15 @@ each of its kind, within its maxima, with a transform exactly when the
 destination has one, no indices and at least three vertices per primitive for
 non-indexed triangles, and no instances. An update destination was created
 with `allow_update`. A clone's source and destination are distinct and the
-destination storage is at least as large as the source's.
+destination storage is at least as large as the source's. The source of a
+compaction was created with `allow_compaction` and is no compacted copy; its
+destination was created with a nonzero `compacted_size`. A compacted copy is
+never a build or update destination.
+
+`cmd_write_compacted_size` writes through a transfer: order the source's build
+before it with an `.acceleration_structure_build` barrier, and read the value
+behind a `.transfer` barrier to `.host`. Compaction itself, like a clone, belongs
+to the `.acceleration_structure_build` stage.
 
 None of these insert barriers. Order them with
 `.acceleration_structure_build` on both sides of a `Barrier`. Keep the destination

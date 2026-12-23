@@ -1908,6 +1908,22 @@ fn void? vk_cmd_clone_acceleration_structure(
     return gpu::UNSUPPORTED_FEATURE~;
 }
 
+fn void? vk_cmd_compact_acceleration_structure(
+    CommandRecord* record,
+    gpu::AccelerationStructureHandle source,
+    gpu::AccelerationStructureHandle destination,
+) {
+    return gpu::UNSUPPORTED_FEATURE~;
+}
+
+fn void? vk_cmd_write_compacted_size(
+    CommandRecord* record,
+    gpu::AccelerationStructureHandle source,
+    gpu::GpuSpan destination,
+) {
+    return gpu::UNSUPPORTED_FEATURE~;
+}
+
 fn void vk_cmd_begin_label(CommandRecord* commands, ZString label, float[4] color) {}
 
 fn void vk_cmd_end_label(CommandRecord* commands) {}

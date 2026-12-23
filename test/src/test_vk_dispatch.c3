@@ -256,6 +256,7 @@ fn vk::PFN_vkVoidFunction recording_device_proc_loader(
         || proc_name == "vkGetAccelerationStructureBuildSizesKHR"
         || proc_name == "vkCmdBuildAccelerationStructuresKHR"
         || proc_name == "vkCmdCopyAccelerationStructureKHR"
+        || proc_name == "vkCmdWriteAccelerationStructuresPropertiesKHR"
         || proc_name == "vkGetAccelerationStructureDeviceAddressKHR") {
         counts.ray_query++;
     } else if (proc_name == "vkCreateRayTracingPipelinesKHR"
@@ -391,7 +392,7 @@ fn void device_dispatch_loads_only_selected_groups() @test {
         "ray-query selection does not load presentation procedures");
     assert(counts.dynamic_color == 3,
         "ray-query selection retains baseline color procedures");
-    assert(counts.ray_query == 6,
+    assert(counts.ray_query == 7,
         "ray-query selection loads the complete command family");
     assert(counts.ray_tracing_pipeline == 0,
         "acceleration-structure selection does not load pipeline procedures");

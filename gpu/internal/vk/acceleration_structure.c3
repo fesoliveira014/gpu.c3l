@@ -324,6 +324,64 @@ prepare_acceleration_structure_clone(
     };
 }
 
+fn PreparedAccelerationStructureClone? prepare_acceleration_structure_compaction(
+    CommandRecord* record,
+    gpu::AccelerationStructureHandle source,
+    gpu::AccelerationStructureHandle destination,
+) {
+    assert(record != null, "command record must not be null");
+    VkDeviceState* state = record.device_state;
+    if (state == null || !state.acceleration_structures_enabled) {
+        return gpu::UNSUPPORTED_FEATURE~;
+    }
+    AccelerationStructureSlot* source_slot =
+        compactable_acceleration_structure(state, source);
+    AccelerationStructureSlot* destination_slot =
+        state.acceleration_structures.get(destination);
+    assert(
+        destination_slot.desc.compacted_size > 0
+            && destination_slot.desc.kind == source_slot.desc.kind,
+        "a compaction destination must have the source's kind and a compacted_size: %s bytes",
+        destination_slot.desc.compacted_size
+    );
+    return {
+        .source      = source_slot,
+        .destination = destination_slot,
+    };
+}
+
+<* The slot of a structure whose compacted form can be asked for. *>
+fn AccelerationStructureSlot* compactable_acceleration_structure(
+    VkDeviceState* state,
+    gpu::AccelerationStructureHandle handle,
+) {
+    AccelerationStructureSlot* slot = state.acceleration_structures.get(handle);
+    assert(
+        slot.desc.flags.allow_compaction && slot.desc.compacted_size == 0,
+        "a compaction source must be created with flags.allow_compaction and not be a compacted copy"
+    );
+    return slot;
+}
+
+<* The query pool of compacted sizes, one query per structure slot, made once. *>
+fn vk::QueryPool? ensure_compacted_size_queries(VkDeviceState* state) {
+    state.resource_mutex.lock()!!;
+    defer state.resource_mutex.unlock();
+    if (state.compacted_size_queries != null) {
+        return state.compacted_size_queries;
+    }
+    vk::QueryPoolCreateInfo info = vk::query_pool_create_info()
+        .set_query_type(vk::QueryType.ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR)
+        .set_query_count((uint)MAX_ACCELERATION_STRUCTURES);
+    vk::QueryPool pool;
+    check_device_result(
+        state,
+        vk::create_query_pool(state.device, &info, null, &pool),
+    )!;
+    state.compacted_size_queries = pool;
+    return pool;
+}
+
 fn void acceleration_structure_clone_command_real(
     void* user_data,
     vk::CommandBuffer command_buffer,
@@ -337,13 +395,14 @@ fn void acceleration_structure_clone_command_real(
 fn void emit_acceleration_structure_clone(
     CommandRecord* record,
     PreparedAccelerationStructureClone* prepared,
+    vk::CopyAccelerationStructureModeKHR mode,
     AccelerationStructureCloneCommandOps* ops,
 ) {
     vk::CopyAccelerationStructureInfoKHR info =
         vk::copy_acceleration_structure_info_khr()
             .set_src(prepared.source.native)
             .set_dst(prepared.destination.native)
-            .set_mode(vk::CopyAccelerationStructureModeKHR.CLONE_KHR);
+            .set_mode(mode);
     ops.clone(ops.user_data, record.command_buffer, &info);
 }
 
@@ -360,7 +419,12 @@ fn void? record_acceleration_structure_clone_with_ops(
             destination,
         )!;
 
-    emit_acceleration_structure_clone(record, &prepared, ops);
+    emit_acceleration_structure_clone(
+        record:   record,
+        prepared: &prepared,
+        mode:     vk::CopyAccelerationStructureModeKHR.CLONE_KHR,
+        ops:      ops,
+    );
 }
 
 fn usz acceleration_structure_strided_bytes(
@@ -428,6 +492,10 @@ prepare_acceleration_structure_build_mode(
     }
     AccelerationStructureSlot* destination =
         state.acceleration_structures.get(desc.destination);
+    assert(
+        destination.desc.compacted_size == 0,
+        "a compacted copy is no build or update destination"
+    );
     assert(
         !update
             || (destination.desc.flags.allow_update
@@ -771,6 +839,10 @@ fn void create_acceleration_structure_state(VkDeviceState* state) {
 }
 
 fn void destroy_acceleration_structure_state(VkDeviceState* state) {
+    if (state.compacted_size_queries != null) {
+        vk::destroy_query_pool(state.device, state.compacted_size_queries, null);
+        state.compacted_size_queries = (vk::QueryPool)null;
+    }
     if (state.acceleration_structures.slots.ptr != null) {
         foreach (&cell : state.acceleration_structures.slots[
             :state.acceleration_structures.next_new
@@ -833,6 +905,10 @@ fn vk::BuildAccelerationStructureFlagsKHR acceleration_structure_flags_to_vk(
     if (flags.minimize_memory) {
         bits |= (uint)vk::BuildAccelerationStructureFlagBitsKHR
             .LOW_MEMORY_BIT_KHR;
+    }
+    if (flags.allow_compaction) {
+        bits |= (uint)vk::BuildAccelerationStructureFlagBitsKHR
+            .ALLOW_COMPACTION_BIT_KHR;
     }
     return (vk::BuildAccelerationStructureFlagsKHR)bits;
 }
@@ -987,6 +1063,13 @@ get_acceleration_structure_requirements_with_ops(
             || size_info.build_scratch_size > (ulong)usz::max
             || size_info.update_scratch_size > (ulong)usz::max) {
             return gpu::BACKEND_ERROR~;
+        }
+        if (normalized_desc.compacted_size > 0) {
+            return (gpu::AccelerationStructureRequirements){
+                .storage_size = normalized_desc.compacted_size,
+                .storage_alignment = ACCELERATION_STRUCTURE_STORAGE_ALIGNMENT,
+                .scratch_alignment = state.caps.acceleration_structures.scratch_alignment,
+            };
         }
         return (gpu::AccelerationStructureRequirements){
             .storage_size = (usz)size_info.acceleration_structure_size,
@@ -1536,5 +1619,75 @@ fn void? vk_cmd_clone_acceleration_structure(
         source:           source,
         destination:      destination,
         ops:              &ops,
+    );
+}
+
+fn void? vk_cmd_compact_acceleration_structure(
+    CommandRecord* record,
+    gpu::AccelerationStructureHandle source,
+    gpu::AccelerationStructureHandle destination,
+) {
+    if (record.device_state == null
+        || record.device_state.acceleration_structure_operations == null) {
+        return gpu::UNSUPPORTED_FEATURE~;
+    }
+    PreparedAccelerationStructureClone prepared =
+        prepare_acceleration_structure_compaction(
+            record,
+            source,
+            destination,
+        )!;
+    AccelerationStructureCloneCommandOps ops = {
+        .user_data = record.device_state.acceleration_structure_operations,
+        .clone = &acceleration_structure_clone_command_real,
+    };
+    emit_acceleration_structure_clone(
+        record:   record,
+        prepared: &prepared,
+        mode:     vk::CopyAccelerationStructureModeKHR.COMPACT_KHR,
+        ops:      &ops,
+    );
+}
+
+fn void? vk_cmd_write_compacted_size(
+    CommandRecord* record,
+    gpu::AccelerationStructureHandle source,
+    gpu::GpuSpan destination,
+) {
+    VkDeviceState* state = record.device_state;
+    if (state == null || state.acceleration_structure_operations == null) {
+        return gpu::UNSUPPORTED_FEATURE~;
+    }
+    AccelerationStructureSlot* slot =
+        compactable_acceleration_structure(state, source);
+    ResolvedSpan resolved = resolve_span_slot(
+        state:    state,
+        span:     &destination,
+        required: ulong::size,
+    );
+    vk::QueryPool queries = ensure_compacted_size_queries(state)!;
+    // A live slot's index is its own: no other structure uses this query.
+    uint query = source.index;
+    vk::cmd_reset_query_pool(record.command_buffer, queries, query, 1);
+    state.acceleration_structure_operations.cmd_write_properties(
+        record.command_buffer,
+        1,
+        &slot.native,
+        vk::QueryType.ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR,
+        queries,
+        query,
+    );
+    vk::cmd_copy_query_pool_results(
+        command_buffer: record.command_buffer,
+        query_pool:     queries,
+        first_query:    query,
+        query_count:    1,
+        dst_buffer:     resolved.slot.buffer,
+        dst_offset:     (vk::DeviceSize)resolved.offset,
+        stride:         (vk::DeviceSize)ulong::size,
+        flags:          (vk::QueryResultFlags)(
+            (uint)vk::QueryResultFlagBits.RESULT_64_BIT
+                | (uint)vk::QueryResultFlagBits.WAIT_BIT
+        ),
     );
 }

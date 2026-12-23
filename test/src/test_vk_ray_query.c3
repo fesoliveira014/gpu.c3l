@@ -294,7 +294,7 @@ fn void lavapipe_triangle_blas_tlas_query_round_trip() @test {
     gpu::AccelerationStructureDesc blas_desc = {
         .kind = gpu::AccelerationStructureKind.BOTTOM_LEVEL,
         .geometries = blas_geometries[..],
-        .flags = { .allow_update, .prefer_fast_trace },
+        .flags = { .allow_update, .prefer_fast_trace, .allow_compaction },
         .debug_name = "ray_query_triangle_blas",
     };
     gpu::AccelerationStructureRequirements blas_requirements =
@@ -601,6 +601,72 @@ fn void lavapipe_triangle_blas_tlas_query_round_trip() @test {
     assert(results[0].hit == 0
             && results[1].hit == 1 && results[2].hit == 1,
         "in-place BLAS/TLAS updates and explicit barriers change query results");
+
+    OwnedSpan compacted_size = allocate_ray_query_span(
+        device:       &device,
+        size:         ulong::size,
+        alignment:    16,
+        memory_class: gpu::MemoryClass.CPU_READ,
+        debug_name:   "ray_query_compacted_size",
+    )!!;
+    defer free_owned_span(&device, &compacted_size)!!;
+    gpu::CommandList size_commands = gpu::begin_commands(&allocator)!!;
+    defer discard_test_commands(&size_commands)!!;
+    gpu::cmd_write_compacted_size(&size_commands, blas_clone, compacted_size.span)!!;
+    gpu::Barrier size_to_host = {
+        .before = { .transfer },
+        .after = { .host },
+    };
+    gpu::cmd_barrier(&size_commands, &size_to_host)!!;
+    gpu::ExecutableCommandList size_executable =
+        gpu::end_commands(&size_commands)!!;
+    gpu::wait_completion(submit_ray_query_commands(queue, size_executable)!!)!!;
+    gpu::invalidate_mapped_span(&device, compacted_size.span)!!;
+    blas_desc.compacted_size = (usz)*(ulong*)test_span_mapping(
+        &device,
+        compacted_size.span,
+    ).ptr;
+    assert(blas_desc.compacted_size > 0
+            && blas_desc.compacted_size <= blas_requirements.storage_size,
+        "a compacted copy needs %d of %d bytes",
+        blas_desc.compacted_size,
+        blas_requirements.storage_size);
+    assert(gpu::get_acceleration_structure_requirements(&device, &blas_desc)!!
+        .storage_size == blas_desc.compacted_size);
+    gpu::AccelerationStructureHandle blas_compacted =
+        gpu::create_acceleration_structure(&device, &blas_desc)!!;
+    defer gpu::destroy_acceleration_structure(&device, blas_compacted)!!;
+    instance_desc.bottom_level = blas_compacted;
+    *(gpu::AccelerationStructureInstance*)test_span_mapping(
+        &device,
+        instances.span,
+    ).ptr = gpu::make_acceleration_structure_instance(&device, &instance_desc)!!;
+    gpu::flush_mapped_span(&device, instances.span)!!;
+    ((RayQueryResult*)results)[:5] = {};
+    gpu::CommandList compact_commands = gpu::begin_commands(&allocator)!!;
+    defer discard_test_commands(&compact_commands)!!;
+    gpu::cmd_compact_acceleration_structure(
+        &compact_commands,
+        blas_clone,
+        blas_compacted,
+    )!!;
+    gpu::cmd_barrier(&compact_commands, &as_dependency)!!;
+    gpu::cmd_build_acceleration_structure(&compact_commands, &tlas_build)!!;
+    gpu::cmd_barrier(&compact_commands, &update_to_query)!!;
+    gpu::cmd_bind_pipeline(&compact_commands, pipeline)!!;
+    gpu::cmd_dispatch(
+        commands: &compact_commands,
+        root:     test_span_address(&device, root_owned.span),
+        groups:   { 5, 1, 1 },
+    )!!;
+    gpu::cmd_barrier(&compact_commands, &host_read)!!;
+    gpu::ExecutableCommandList compact_executable =
+        gpu::end_commands(&compact_commands)!!;
+    gpu::wait_completion(submit_ray_query_commands(queue, compact_executable)!!)!!;
+    gpu::invalidate_mapped_span(&device, output.span)!!;
+    assert(results[0].hit == 0
+            && results[1].hit == 1 && results[2].hit == 1,
+        "a compacted BLAS is hit where its source was");
 }
 
 fn void lavapipe_aabb_candidates_require_explicit_confirmation() @test {

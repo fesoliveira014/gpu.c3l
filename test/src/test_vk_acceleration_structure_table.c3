@@ -370,6 +370,7 @@ fn void acceleration_structure_requirements_lower_exact_capacity_schema() @test 
             .allow_update = true,
             .prefer_fast_trace = true,
             .minimize_memory = true,
+            .allow_compaction = true,
         },
     };
     VkDeviceState state = {
@@ -391,7 +392,8 @@ fn void acceleration_structure_requirements_lower_exact_capacity_schema() @test 
     uint expected_flags =
         (uint)vk::BuildAccelerationStructureFlagBitsKHR.ALLOW_UPDATE_BIT_KHR
         | (uint)vk::BuildAccelerationStructureFlagBitsKHR.PREFER_FAST_TRACE_BIT_KHR
-        | (uint)vk::BuildAccelerationStructureFlagBitsKHR.LOW_MEMORY_BIT_KHR;
+        | (uint)vk::BuildAccelerationStructureFlagBitsKHR.LOW_MEMORY_BIT_KHR
+        | (uint)vk::BuildAccelerationStructureFlagBitsKHR.ALLOW_COMPACTION_BIT_KHR;
     assert(capture.calls == 1
             && capture.build_type
                 == vk::AccelerationStructureBuildTypeKHR.DEVICE_KHR

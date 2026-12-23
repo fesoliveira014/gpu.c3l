@@ -105,6 +105,7 @@ struct VkAccelerationStructureDispatch {
     vk::PFN_vkCmdBuildAccelerationStructuresKHR        cmd_build;
     vk::PFN_vkCmdBuildAccelerationStructuresIndirectKHR cmd_build_indirect;
     vk::PFN_vkCmdCopyAccelerationStructureKHR          cmd_copy;
+    vk::PFN_vkCmdWriteAccelerationStructuresPropertiesKHR cmd_write_properties;
     vk::PFN_vkGetAccelerationStructureDeviceAddressKHR get_device_address;
 }
 
@@ -294,6 +295,11 @@ fn VkDeviceDispatch load_vk_device_dispatch(
                     device,
                     "vkCmdCopyAccelerationStructureKHR",
                 ),
+            .cmd_write_properties =
+                (vk::PFN_vkCmdWriteAccelerationStructuresPropertiesKHR)loader(
+                    device,
+                    "vkCmdWriteAccelerationStructuresPropertiesKHR",
+                ),
             .get_device_address =
                 (vk::PFN_vkGetAccelerationStructureDeviceAddressKHR)loader(
                     device,
@@ -421,6 +427,7 @@ fn bool device_dispatch_supports_acceleration_structures(VkDeviceDispatch* dispa
         && dispatch.acceleration_structures.get_build_sizes != null
         && dispatch.acceleration_structures.cmd_build != null
         && dispatch.acceleration_structures.cmd_copy != null
+        && dispatch.acceleration_structures.cmd_write_properties != null
         && dispatch.acceleration_structures.get_device_address != null;
 }
 
