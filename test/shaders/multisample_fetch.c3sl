@@ -22,6 +22,12 @@ fn void comp(ComputePush{MultisampleFetchRoot} push @Push, uint[<3>] id @GlobalI
     GpuPtr{uint} values = { root.out_gpu };
     GpuPtr{float} depth_bits = { root.out_gpu };
     uint base = (texel.y * root.width + texel.x) * root.samples;
+    // Apart from the loop: the reads of a loop that names one image as multisampled and as single-sampled come out wrong on Mesa's Intel
+    // driver, also when no invocation takes the other case. Vulkan asks for one kind (VUID-RuntimeSpirv-samples-08725).
+    if (root.mode == MODE_SINGLE_SAMPLE_DEPTH_BITS) {
+        depth_bits[base] = shader::fetch(root.texture_index, coord, 0).x;
+        return;
+    }
     for (uint sample_index = 0; sample_index < root.samples; sample_index++) {
         uint index = base + sample_index;
         switch (root.mode) {
@@ -32,7 +38,7 @@ fn void comp(ComputePush{MultisampleFetchRoot} push @Push, uint[<3>] id @GlobalI
             case MODE_UNSIGNED:
                 values[index] = shader::fetch_ms_uint(root.texture_index, coord, (int)sample_index);
             default:
-                depth_bits[index] = shader::fetch(root.texture_index, coord, 0).x;
+                break;
         }
     }
 }
