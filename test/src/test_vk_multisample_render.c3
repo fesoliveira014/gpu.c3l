@@ -251,6 +251,14 @@ fn void multisample_color_depth_resolves_to_readback() @test {
             == (unified ? vk::ImageLayout.GENERAL : vk::ImageLayout.COLOR_ATTACHMENT_OPTIMAL),
         "resolve uses the classic color-attachment layout");
 
+    // The clears that Mesa's Intel driver gets, on any driver.
+    record.device_state.clears_in_halves = true;
+    prepared = gpu::internal::vk::lower_render_pass(record, &pass)!!;
+    assert(prepared.late_clear_count == 1
+        && prepared.attachments[0].load_op == vk::AttachmentLoadOp.DONT_CARE
+        && prepared.depth_attachment.load_op == vk::AttachmentLoadOp.CLEAR,
+        "the color target is cleared by a command, the depth by its load operation");
+
     gpu::DepthState depth_state = {
         .test_enable  = true,
         .write_enable = true,
@@ -309,6 +317,9 @@ fn void multisample_color_depth_resolves_to_readback() @test {
         && pixels[2] == (char)32
         && pixels[3] == (char)255,
         "multisample resolve preserves the clear color outside the draw");
+    char* last = &pixels[(DP_RT * DP_RT - 1) * 4];
+    assert(last[0] == (char)8 && last[1] == (char)16 && last[2] == (char)32,
+        "both halves of the target are cleared");
 }
 
 fn uint sample_count_value(gpu::SampleCount sample_count) {

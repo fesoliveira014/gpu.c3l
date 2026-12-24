@@ -17,6 +17,9 @@ struct PreparedRenderPass {
     uint                      color_count;
     bool                      has_depth_aspect;
     bool                      has_stencil_aspect;
+    // Color targets that commands clear, in two halves, when the pass has begun.
+    vk::ClearAttachment[gpu::MAX_COLOR_ATTACHMENTS] late_clears;
+    uint                      late_clear_count;
 }
 
 struct LoweredColorState {
@@ -399,7 +402,22 @@ fn PreparedRenderPass? lower_render_pass(
         pass.width = first.width;
         pass.height = first.height;
     }
+    if (state.clears_in_halves && pass.height >= 2) delay_color_clears(&pass);
     return pass;
+}
+
+<* Takes the clears of the color targets out of the load operations. *>
+fn void delay_color_clears(PreparedRenderPass* pass) @private {
+    for (uint i = 0; i < pass.color_count; i++) {
+        vk::RenderingAttachmentInfo* attachment = &pass.attachments[i];
+        if (attachment.load_op != vk::AttachmentLoadOp.CLEAR) continue;
+        attachment.load_op = vk::AttachmentLoadOp.DONT_CARE;
+        pass.late_clears[pass.late_clear_count++] = {
+            .aspect_mask      = (vk::ImageAspectFlags)vk::ImageAspectFlagBits.COLOR_BIT,
+            .color_attachment = i,
+            .clear_value      = attachment.clear_value,
+        };
+    }
 }
 
 fn void record_render_pass(
@@ -425,6 +443,23 @@ fn void record_render_pass(
         rendering.p_stencil_attachment = &pass.stencil_attachment;
     }
     vk::cmd_begin_rendering(cb, &rendering);
+    if (pass.late_clear_count > 0) {
+        uint half = pass.height / 2;
+        vk::ClearRect[2] rects = {
+            {
+                .rect        = { .extent = { .width = pass.width, .height = half } },
+                .layer_count = 1,
+            },
+            {
+                .rect        = {
+                    .offset = { .y = (int)half },
+                    .extent = { .width = pass.width, .height = pass.height - half },
+                },
+                .layer_count = 1,
+            },
+        };
+        vk::cmd_clear_attachments(cb, pass.late_clear_count, &pass.late_clears[0], rects.len, &rects[0]);
+    }
     record.state = gpu::internal::CommandState.RECORDING_RENDER_PASS;
 }
 

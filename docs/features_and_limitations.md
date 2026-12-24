@@ -179,6 +179,7 @@ back into the library. Message pointers are valid only during the call.
 | `create_runtime` returns `BACKEND_LOADER_MISSING` | No Vulkan loader installed (a PC without a GPU driver, a VM, Windows Sandbox) | Install a Vulkan 1.3 driver; tell the user so. |
 | `create_runtime` returns `UNSUPPORTED_FEATURE` with Vulkan validation on | Khronos validation layers not installed | Install them or set `enable_vulkan_validation = false`. |
 | No Vulkan driver in an elevated Windows shell | Elevated processes ignore loader environment variables | Register the ICD in the system registry. |
+| Color clears show as `vkCmdClearAttachments` with two rectangles | Mesa's Intel driver sometimes loses its fast clear, so the library clears each half there | Expected. It costs about 1 % of a frame. |
 | Pipeline cache blob is a few bytes on lavapipe | The software driver does not persist shaders | Expected. Measure on the production driver. |
 | Multithreaded recording does not scale with Vulkan validation on | The validation layer serializes commands | Benchmark with the layer off. |
 | FIFO does not throttle under Xvfb | No real vblank | Do not use Xvfb for pacing measurements. |
