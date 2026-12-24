@@ -148,6 +148,8 @@ struct VkDeviceState @public {
     bool                       unified_layouts_extension;
     bool                       line_and_point_topology;
     bool                       storage_read_without_format;
+    // Clear color targets in two halves; see misses_clears.
+    bool                       clears_in_halves;
     // Leaf lock: nothing else is taken while it is held.
     Mutex                      pending_init_mutex;
     PendingTextureInits        pending_inits;
@@ -815,6 +817,7 @@ fn gpu::Device? create_vk_device_from_runtime(
         );
     }
     state.physical_device = physical_device;
+    state.clears_in_halves = misses_clears(physical_device);
     state.acceleration_structures_enabled =
         enable_ray_queries || enable_ray_tracing_pipelines;
     state.ray_queries_enabled = enable_ray_queries;
@@ -1709,6 +1712,17 @@ fn void? check_required_dynamic_state3_extension(
         &query_device_extension_support,
         state,
     );
+}
+
+<* Whether the driver loses part of a clear now and then: blocks of up to
+   32 x 32 pixels keep the frame before, in about 1 of 700 to 5000 frames.
+   Mesa's Intel driver does (seen with 25.2.8 on Lunar Lake), and only in its
+   fast clear, which it takes for one rectangle over a whole image. *>
+fn bool misses_clears(vk::PhysicalDevice physical_device) @private {
+    vk::PhysicalDeviceVulkan12Properties props = vk::physical_device_vulkan12properties();
+    vk::PhysicalDeviceProperties2 props2 = vk::physical_device_properties2().set_next(&props);
+    vk::get_physical_device_properties2(physical_device, &props2);
+    return props.driver_id == vk::DriverId.INTEL_OPEN_SOURCE_MESA;
 }
 
 fn IndexingHeapLimits query_indexing_heap_limits(vk::PhysicalDevice physical_device) @private {
