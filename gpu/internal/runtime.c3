@@ -120,6 +120,7 @@ fn bool runtime_desc_valid(RuntimeDesc* desc) @private {
         && desc.sampler_heap_capacity <= gpu::MAX_SHADER_HEAP_CAPACITY
         && desc.texture_capacity <= gpu::MAX_SHADER_HEAP_CAPACITY
         && desc.pipeline_capacity <= gpu::MAX_SHADER_HEAP_CAPACITY
+        && desc.allocation_capacity <= gpu::MAX_SHADER_HEAP_CAPACITY
         && desc.acceleration_structure_heap_capacity <= gpu::MAX_SHADER_HEAP_CAPACITY
         && (desc.pipeline_cache_data.len == 0 || desc.pipeline_cache_data.ptr != null);
 }

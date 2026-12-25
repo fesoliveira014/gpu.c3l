@@ -65,7 +65,7 @@ fn void memory_stats_report_the_acceleration_structure_table_capacity() @test {
     gpu::MemoryStats stats = gpu::get_memory_stats(&device);
     assert(stats.acceleration_structure_capacity == (uint)vk::MAX_ACCELERATION_STRUCTURES,
         "capacity is the acceleration structure table size");
-    assert(stats.allocation_capacity == vk::ALLOCATION_CAPACITY,
+    assert(stats.allocation_capacity == gpu::DEFAULT_ALLOCATION_CAPACITY,
         "ray features do not change the allocation table size");
 }
 

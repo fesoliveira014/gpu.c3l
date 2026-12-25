@@ -567,6 +567,8 @@ struct RuntimeDesc {
     uint                 sampler_heap_capacity;
     uint                 texture_capacity;
     uint                 pipeline_capacity;
+    // Live GpuAllocation table; 0 means DEFAULT_ALLOCATION_CAPACITY.
+    uint                 allocation_capacity;
     // Borrowed input copied by create_runtime for later device creation.
     char[]                pipeline_cache_data;
     ZString               application_name;
@@ -880,9 +882,10 @@ struct MemoryHeapBudget {
 // `texture_view_count` is the number of live texture views holding a slot in
 // the shader-visible texture heap; `texture_capacity` is the resolved
 // `RuntimeDesc.texture_capacity`, the bound on live textures.
-// `allocation_capacity` bounds live `GpuAllocation` tokens, a dedicated
-// texture's included; `acceleration_structure_capacity` bounds live
-// acceleration structures, 0 without ray queries or ray-tracing pipelines.
+// `allocation_capacity` is the resolved `RuntimeDesc.allocation_capacity`, the
+// bound on live `GpuAllocation` tokens, a dedicated texture's included;
+// `acceleration_structure_capacity` bounds live acceleration structures, 0
+// without ray queries or ray-tracing pipelines.
 struct MemoryStats {
     MemoryHeapBudget[MAX_MEMORY_HEAPS] heaps;
     uint  heap_count;
@@ -901,6 +904,7 @@ struct MemoryStats {
 typedef TextureCompatibility = uint128;
 
 const uint DEFAULT_TEXTURE_CAPACITY = 1024;
+const uint DEFAULT_ALLOCATION_CAPACITY = 4096;
 
 <* Texel format for textures and swapchain images. BC formats are
    block-compressed: 4x4 texel blocks of 8 bytes (BC1, BC4) or 16 bytes

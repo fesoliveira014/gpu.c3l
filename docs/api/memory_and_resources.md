@@ -160,9 +160,10 @@ of three device tables:
 
 - `texture_capacity`: the resolved texture table size,
   `RuntimeDesc.texture_capacity` or `DEFAULT_TEXTURE_CAPACITY` when zero.
-- `allocation_capacity`: the bound on live `GpuAllocation` tokens, which are
-  the results of `allocate_memory`, `allocate_mapped_memory` and
-  `create_dedicated_texture`. `live_allocation_count` counts backend
+- `allocation_capacity`: the resolved allocation table size,
+  `RuntimeDesc.allocation_capacity` or `DEFAULT_ALLOCATION_CAPACITY` when
+  zero. It bounds live `GpuAllocation` tokens, which are the results of
+  `allocate_memory`, `allocate_mapped_memory` and `create_dedicated_texture`. `live_allocation_count` counts backend
   allocations, so the two are not comparable.
 - `acceleration_structure_capacity`: the bound on live acceleration
   structures. It is 0 on a device created without ray queries or ray-tracing

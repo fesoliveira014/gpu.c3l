@@ -36,7 +36,6 @@ alias AllocationVisibilityFn = fn vk::Result (
     void*, vma::Allocator, vma::Allocation, vk::DeviceSize, vk::DeviceSize
 );
 
-const uint ALLOCATION_CAPACITY = 4096;
 const uint ALLOCATION_FREE_NONE = 0;
 
 struct AllocationSlot {

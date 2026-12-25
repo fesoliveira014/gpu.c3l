@@ -956,8 +956,8 @@ fn void texture_memory_uses_raw_non_addressable_allocation() @test {
 }
 
 fn void allocation_table_pins_capacity_and_owner_domain() @test {
-    assert(vk::ALLOCATION_CAPACITY == 4096,
-        "independent allocation capacity is fixed at 4096");
+    assert(gpu::DEFAULT_ALLOCATION_CAPACITY == 4096,
+        "independent allocation capacity defaults to 4096");
     ulong allocation_owner = gpu::internal::resource_owner_tag(
         ALLOCATION_TEST_OWNER,
         gpu::internal::ResourceOwnerKind.ALLOCATION,
@@ -971,11 +971,11 @@ fn void allocation_table_pins_capacity_and_owner_domain() @test {
 
     vk::AllocationCell[] cells = mem::new_array(
         vk::AllocationCell,
-        vk::ALLOCATION_CAPACITY,
+        gpu::DEFAULT_ALLOCATION_CAPACITY,
     );
     defer mem::free(cells.ptr);
     vk::AllocationTable table = allocation_table(cells);
-    for (uint i = 0; i < vk::ALLOCATION_CAPACITY; i++) {
+    for (uint i = 0; i < gpu::DEFAULT_ALLOCATION_CAPACITY; i++) {
         gpu::GpuAllocation allocation = table.alloc(allocation_slot())!!;
         assert(allocation.index == i,
             "allocation capacity is usable through its final slot");
@@ -1110,9 +1110,10 @@ fn void allocation_table_teardown_destroys_each_live_pair_once() @test {
         "device teardown releases and clears the allocation table");
 }
 
-fn gpu::Device create_allocation_test_device(ZString name) {
+fn gpu::Device create_allocation_test_device(ZString name, uint allocation_capacity = 0) {
     gpu::RuntimeDesc desc = {
         .enable_vulkan_validation = true,
+        .allocation_capacity = allocation_capacity,
         .application_name  = name,
     };
     return create_test_device(&desc)!!;
@@ -1256,7 +1257,7 @@ fn void memory_stats_report_the_allocation_table_capacity() @test {
     defer (void)destroy_test_device(&device);
 
     gpu::MemoryStats stats = gpu::get_memory_stats(&device);
-    assert(stats.allocation_capacity == vk::ALLOCATION_CAPACITY,
+    assert(stats.allocation_capacity == gpu::DEFAULT_ALLOCATION_CAPACITY,
         "capacity is the allocation table size");
     assert(stats.acceleration_structure_capacity == 0,
         "a device without ray features has no structure table");
@@ -1271,6 +1272,27 @@ fn void memory_stats_report_the_allocation_table_capacity() @test {
         "capacity does not change with use");
 
     gpu::free_allocation(&device, &allocation)!!;
+}
+
+fn void runtime_allocation_capacity_bounds_live_allocations() @test {
+    const uint CAPACITY = 8;
+    gpu::Device device = create_allocation_test_device("gpu_allocation_capacity_test", CAPACITY);
+    defer (void)destroy_test_device(&device);
+    assert(gpu::get_memory_stats(&device).allocation_capacity == CAPACITY,
+        "the runtime's capacity sizes the table");
+
+    gpu::AllocationDesc desc = native_allocation_desc(
+        gpu::MemoryClass.CPU_WRITE,
+        "bounded_allocation",
+    );
+    gpu::GpuAllocation[CAPACITY] allocations;
+    foreach (&allocation : allocations) *allocation = gpu::allocate_memory(&device, &desc)!!;
+    assert(@catch(gpu::allocate_memory(&device, &desc)) == gpu::SLOT_TABLE_FULL,
+        "one allocation more faults SLOT_TABLE_FULL");
+
+    gpu::free_allocation(&device, &allocations[0])!!;
+    allocations[0] = gpu::allocate_memory(&device, &desc)!!;
+    foreach (&allocation : allocations) gpu::free_allocation(&device, allocation)!!;
 }
 
 fn void native_mapped_visibility_round_trip() @test {
