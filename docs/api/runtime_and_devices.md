@@ -40,6 +40,7 @@ defer (void)gpu::destroy_runtime(&runtime);
 | `sampler_heap_capacity` | 256 | Bindless sampler slots |
 | `texture_capacity` | 1,024 | Live texture table |
 | `pipeline_capacity` | 256 | Live pipeline table |
+| `allocation_capacity` | 4,096 | Live `GpuAllocation` table |
 | `acceleration_structure_heap_capacity` | 0 | Required nonzero for ray features |
 | `pipeline_cache_data` | none | Opaque driver blob, copied at creation |
 | `application_name` | none | Reported to the driver |

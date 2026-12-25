@@ -63,6 +63,7 @@ fn DeviceContextDesc default_device_context_desc() {
             .sampler_heap_capacity = gpu::DEFAULT_SAMPLER_HEAP_CAPACITY,
             .texture_capacity = gpu::DEFAULT_TEXTURE_CAPACITY,
             .pipeline_capacity = gpu::MAX_PIPELINES,
+            .allocation_capacity = gpu::DEFAULT_ALLOCATION_CAPACITY,
         },
         .device = { .queues = { .required = { .graphics, .compute, .transfer } } },
         .command_queue = gpu::QueueKind.GRAPHICS,

@@ -97,6 +97,7 @@ fn void context_defaults_leave_layers_disabled() @test {
     assert(desc.runtime.texture_heap_capacity == gpu::DEFAULT_TEXTURE_HEAP_CAPACITY);
     assert(desc.runtime.sampler_heap_capacity == gpu::DEFAULT_SAMPLER_HEAP_CAPACITY);
     assert(desc.runtime.pipeline_capacity == gpu::MAX_PIPELINES);
+    assert(desc.runtime.allocation_capacity == gpu::DEFAULT_ALLOCATION_CAPACITY);
     assert(desc.device.queues.required.graphics);
     assert(desc.device.queues.required.compute);
     assert(desc.device.queues.required.transfer);

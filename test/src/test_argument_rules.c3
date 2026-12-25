@@ -36,6 +36,7 @@ fn void runtime_desc_rules_reject_each_clause() @test {
         .sampler_heap_capacity                = MAX_SHADER_HEAP_CAPACITY,
         .texture_capacity                     = MAX_SHADER_HEAP_CAPACITY,
         .pipeline_capacity                    = MAX_SHADER_HEAP_CAPACITY,
+        .allocation_capacity                  = MAX_SHADER_HEAP_CAPACITY,
         .acceleration_structure_heap_capacity = MAX_SHADER_HEAP_CAPACITY,
     };
     assert(gpu::internal::runtime_desc_valid(&at_limit), "every capacity may equal the limit");
@@ -45,11 +46,13 @@ fn void runtime_desc_rules_reject_each_clause() @test {
     RuntimeDesc sampler_heap = { .sampler_heap_capacity = over };
     RuntimeDesc texture_table = { .texture_capacity = over };
     RuntimeDesc pipeline_table = { .pipeline_capacity = over };
+    RuntimeDesc allocation_table = { .allocation_capacity = over };
     RuntimeDesc acceleration_heap = { .acceleration_structure_heap_capacity = over };
     assert(!gpu::internal::runtime_desc_valid(&texture_heap));
     assert(!gpu::internal::runtime_desc_valid(&sampler_heap));
     assert(!gpu::internal::runtime_desc_valid(&texture_table));
     assert(!gpu::internal::runtime_desc_valid(&pipeline_table));
+    assert(!gpu::internal::runtime_desc_valid(&allocation_table));
     assert(!gpu::internal::runtime_desc_valid(&acceleration_heap));
 
     RuntimeDesc null_cache = { .pipeline_cache_data = ((char*)null)[:4] };

@@ -1176,7 +1176,10 @@ fn gpu::Device? create_vk_device_from_runtime(
     );
     state.allocations.slots = mem::new_array(
         AllocationCell,
-        ALLOCATION_CAPACITY,
+        resolve_descriptor_capacity(
+            config.allocation_capacity,
+            gpu::DEFAULT_ALLOCATION_CAPACITY,
+        ),
     );
     state.timestamp_pools.owner = gpu::internal::resource_owner_tag(
         state.resource_owner,

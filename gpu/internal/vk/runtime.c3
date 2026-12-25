@@ -13,6 +13,7 @@ struct RuntimeConfig {
     uint                      sampler_heap_capacity;
     uint                      texture_capacity;
     uint                      pipeline_capacity;
+    uint                      allocation_capacity;
     char[]                    pipeline_cache_data;
     gpu::DebugMessageCallback debug_callback;
     void*                     debug_user_data;
@@ -179,6 +180,7 @@ fn gpu::Runtime? create_vk_runtime(gpu::RuntimeDesc* desc) {
     state.config.sampler_heap_capacity = desc.sampler_heap_capacity;
     state.config.texture_capacity = desc.texture_capacity;
     state.config.pipeline_capacity = desc.pipeline_capacity;
+    state.config.allocation_capacity = desc.allocation_capacity;
     state.config.acceleration_structure_heap_capacity =
         desc.acceleration_structure_heap_capacity;
     state.config.debug_callback = desc.debug_callback;
